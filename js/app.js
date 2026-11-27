@@ -1,5 +1,5 @@
 import { EXERCISES, byId, EQUIPMENT, CATEGORIES, DISCIPLINES, LEVELS, TESTS, PATTERNS, WEAK_SPOTS } from './data.js';
-import { PHASES, PHASE_WINDOWS, buildWeek, estimateMinutes, isoWeek, parseDate, eqSet, weakSpots, weakMatches } from './plan.js';
+import { PHASES, PHASE_WINDOWS, buildWeek, estimateMinutes, isoWeek, parseDate, eqSet, weakSpots, weakMatches, slotAlternatives, BLOCKS } from './plan.js';
 import { mountAnim } from './anim.js';
 import { lineChart, barChart } from './charts.js';
 import { startWorkout } from './workout.js';
@@ -109,10 +109,25 @@ function renderPlan(a) {
             <p class="small muted" style="margin:6px 0 0">Studio schließt Kurzhanteln, Stange und Band mit ein. Die Übungen dieser Einheit werden sofort angepasst.</p>` : ''}
         </div>
       </details>
-      <ul class="exlist">${s.items.map((it) => {
+      <ul class="exlist">${s.items.map((it, j) => {
         const ex = byId[it.exId];
         const dose = it.time ? `${it.sets} × ${it.time} s` : `${it.sets} × ${it.reps}`;
-        return `<li><span>${esc(ex.name)}${weakTag(ex)}</span><span class="dose">${dose}${ex.perSide ? ' /Seite' : ''}</span></li>`;
+        const head = it.part && it.part !== s.items[j - 1]?.part ? `<li class="part-head">${esc(BLOCKS[it.part])}</li>` : '';
+        const isOpen = openSwap === `${idx}:${j}`;
+        const swapped = a.swaps?.[it.swapKey] === it.exId;
+        let panel = '';
+        if (isOpen) {
+          const alts = slotAlternatives(it, a, s.equipment, s.items.map((x) => x.exId));
+          panel = `<li class="swap-panel"><div>
+            <p class="small muted" style="margin:0 0 6px">Statt <b>${esc(ex.name)}</b> – ${it.weakKey ? 'arbeitet an derselben Schwachstelle' : 'gleiches Bewegungsmuster'}. Gilt auch für die nächsten Wochen.</p>
+            ${alts.length ? alts.map((x) => `<button class="swap-opt" data-swapto="${idx}:${j}" data-id="${x.id}"><b>${esc(x.name)}</b>${weakTag(x)}<span class="small muted">${esc(EQUIPMENT[x.eq])} · Stufe ${x.level}</span></button>`).join('')
+              : '<p class="small muted" style="margin:0">Keine Alternative mit der Ausrüstung dieser Einheit. Tipp: oben „Ausrüstung ändern“.</p>'}
+            ${swapped ? `<button class="btn ghost small" data-swapreset="${idx}:${j}">Zurück zum Vorschlag</button>` : ''}
+          </div></li>`;
+        }
+        return `${head}<li class="${isOpen ? 'open' : ''}"><span>${esc(ex.name)}${weakTag(ex)}</span>
+          <span class="ex-right"><span class="dose">${dose}${ex.perSide ? ' /Seite' : ''}</span>
+          <button class="swap-btn" data-swap="${idx}:${j}" aria-expanded="${isOpen}" aria-label="${esc(ex.name)} austauschen" title="Austauschen">⇄</button></span></li>${panel}`;
       }).join('')}</ul>
       <button class="btn block ${done ? 'secondary' : ''}" style="margin-top:12px" data-start="${idx}">${done ? 'Nochmal trainieren' : 'Einheit starten'}</button>
     </div>`;
@@ -158,6 +173,25 @@ function renderPlan(a) {
     b.onclick = () => startWorkout(a, wk.sessions[Number(b.dataset.start)], route);
   });
 
+  // Übungen austauschen
+  const slotOf = (ref) => { const [i, j] = ref.split(':').map(Number); return wk.sessions[i].items[j]; };
+  view.querySelectorAll('[data-swap]').forEach((b) => {
+    b.onclick = () => { openSwap = openSwap === b.dataset.swap ? null : b.dataset.swap; renderPlan(a); };
+  });
+  view.querySelectorAll('[data-swapto]').forEach((b) => {
+    b.onclick = () => {
+      a.swaps ||= {};
+      a.swaps[slotOf(b.dataset.swapto).swapKey] = b.dataset.id;
+      openSwap = null; store.upsertAthlete(a); renderPlan(a);
+    };
+  });
+  view.querySelectorAll('[data-swapreset]').forEach((b) => {
+    b.onclick = () => {
+      delete a.swaps[slotOf(b.dataset.swapreset).swapKey];
+      openSwap = null; store.upsertAthlete(a); renderPlan(a);
+    };
+  });
+
   // Ausrüstung je Einheit
   const setup = (i) => {
     a.sessionSetup ||= [];
@@ -185,6 +219,7 @@ function renderPlan(a) {
   });
 }
 let openSetup = null;
+let openSwap = null; // "Einheit:Übung", deren Tauschliste offen ist
 const EQ_SHORT = { band: 'Band', kh: 'Kurzhanteln', stange: 'Klimmzugstange', gym: 'Studio' };
 
 // ---------------------------------------------------------------- Übungen

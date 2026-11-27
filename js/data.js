@@ -18,7 +18,7 @@ export const CATEGORIES = {
   rumpf: 'Rumpf',
   stabi: 'Stabilität',
   plyo: 'Sprungkraft',
-  mobility: 'Beweglichkeit',
+  mobility: 'Mobility',
 };
 
 export const DISCIPLINES = { schwimmen: 'Schwimmen', rad: 'Rad', lauf: 'Laufen' };
@@ -112,6 +112,9 @@ export const EXERCISES = [
   { id: 'lat_pulldown', name: 'Latzug am Gerät', pattern: 'pull', cat: 'kraft', eq: 'gym', level: 1, type: 'reps', focus: ['schwimmen'],
     cue: 'Brust raus, Stange zur oberen Brust ziehen, Ellbogen nach unten-hinten. Kontrolliert zurück.',
     why: 'Zugkraft mit genau dosierbarem Gewicht.' },
+  { id: 'band_row', name: 'Rudern mit Band', pattern: 'pull', cat: 'kraft', eq: 'band', level: 1, type: 'reps', focus: ['schwimmen'],
+    cue: 'Band auf Brusthöhe befestigen (z. B. in der Tür), leicht in die Knie. Ellbogen eng am Körper nach hinten ziehen, Schulterblätter zusammen, langsam zurück.',
+    why: 'Oberer Rücken und Latissimus – Rudern ohne Tisch oder Hanteln.' },
 
   // ---------- Druck ----------
   { id: 'pushup', name: 'Liegestütz', pattern: 'push', cat: 'kraft', eq: 'koerper', level: 1, type: 'reps', focus: ['schwimmen'],
@@ -170,24 +173,42 @@ export const EXERCISES = [
     why: 'Höchste Reaktivbelastung – nur mit guter Grundlage.' },
 
   // ---------- Beweglichkeit ----------
-  { id: 'hip_flexor', name: 'Hüftbeuger-Dehnung kniend', pattern: 'mobility', cat: 'mobility', eq: 'koerper', level: 1, type: 'time', perSide: true, focus: ['rad', 'lauf'],
+  { id: 'hip_flexor', name: 'Hüftbeuger-Dehnung kniend', pattern: 'mob_stretch', cat: 'mobility', eq: 'koerper', level: 1, type: 'time', perSide: true, focus: ['rad', 'lauf'],
     cue: 'Kniender Ausfallschritt, Becken aufrichten (Gesäß anspannen), Hüfte leicht nach vorn schieben.',
     why: 'Gegen verkürzte Hüftbeuger durch lange Zeit in Aeroposition.' },
-  { id: 'open_book', name: 'Open Book (Brustwirbelsäule)', pattern: 'mobility', cat: 'mobility', eq: 'koerper', level: 1, type: 'reps', perSide: true, focus: ['schwimmen', 'rad'],
+  { id: 'open_book', name: 'Open Book (Brustwirbelsäule)', pattern: 'mob_dyn', cat: 'mobility', eq: 'koerper', level: 1, type: 'reps', perSide: true, focus: ['schwimmen', 'rad'],
     cue: 'Seitlage, Knie 90° gebeugt. Oberen Arm wie ein Buch aufklappen, Blick folgt der Hand, Knie bleiben liegen.',
     why: 'Rotation der Brustwirbelsäule – für Atmung und Wasserlage beim Kraulen.' },
-  { id: 'ankle_mob', name: 'Sprunggelenk an der Wand', pattern: 'mobility', cat: 'mobility', eq: 'koerper', level: 1, type: 'reps', perSide: true, focus: ['lauf'],
+  { id: 'ankle_mob', name: 'Sprunggelenk an der Wand', pattern: 'mob_dyn', cat: 'mobility', eq: 'koerper', level: 1, type: 'reps', perSide: true, focus: ['lauf'],
     cue: 'Schrittstellung vor der Wand, Knie über die Zehen zur Wand schieben, Ferse bleibt am Boden.',
     why: 'Beweglichkeit im Sprunggelenk entlastet Achillessehne und Knie.' },
-  { id: 'wgs', name: "World's Greatest Stretch", pattern: 'mobility', cat: 'mobility', eq: 'koerper', level: 1, type: 'reps', perSide: true, focus: ['lauf', 'rad', 'schwimmen'],
+  { id: 'wgs', name: "World's Greatest Stretch", pattern: 'mob_dyn', cat: 'mobility', eq: 'koerper', level: 1, type: 'reps', perSide: true, focus: ['lauf', 'rad', 'schwimmen'],
     cue: 'Großer Ausfallschritt, Hand innen neben den vorderen Fuß, Ellbogen Richtung Boden, dann Arm nach oben aufdrehen.',
     why: 'Hüfte, Beinbeuger und Brustwirbelsäule in einer Übung.' },
-  { id: 'pigeon', name: 'Taube (Gesäßdehnung)', pattern: 'mobility', cat: 'mobility', eq: 'koerper', level: 1, type: 'time', perSide: true, focus: ['rad', 'lauf'],
+  { id: 'pigeon', name: 'Taube (Gesäßdehnung)', pattern: 'mob_stretch', cat: 'mobility', eq: 'koerper', level: 1, type: 'time', perSide: true, focus: ['rad', 'lauf'],
     cue: 'Vorderes Bein angewinkelt vor dem Körper, hinteres gestreckt. Oberkörper langsam nach vorn sinken lassen.',
     why: 'Lockert Gesäß und Hüftrotatoren.' },
-  { id: 'band_dislocate', name: 'Schulterkreisen mit Band', pattern: 'mobility', cat: 'mobility', eq: 'band', level: 1, type: 'reps', focus: ['schwimmen'],
+  { id: 'band_dislocate', name: 'Schulterkreisen mit Band', pattern: 'mob_dyn', cat: 'mobility', eq: 'band', level: 1, type: 'reps', focus: ['schwimmen'],
     cue: 'Band weit greifen, mit gestreckten Armen über den Kopf nach hinten und zurück führen. Griff enger = schwerer.',
     why: 'Schulterbeweglichkeit für Überwasserphase und Neoprenanzug.' },
+  { id: 'cat_cow', name: 'Katze-Kuh', pattern: 'mob_dyn', cat: 'mobility', eq: 'koerper', level: 1, type: 'reps', focus: ['rad', 'schwimmen', 'lauf'],
+    cue: 'Vierfüßlerstand. Ausatmen: Rücken rund machen, Kinn zur Brust. Einatmen: Brust nach vorn schieben, leichtes Hohlkreuz, Blick nach vorn. Langsam im Atemrhythmus.',
+    why: 'Mobilisiert die ganze Wirbelsäule – tut nach langen Stunden in Aeroposition gut.' },
+  { id: 'leg_swing', name: 'Beinpendel', pattern: 'mob_dyn', cat: 'mobility', eq: 'koerper', level: 1, type: 'reps', perSide: true, focus: ['lauf'],
+    cue: 'Seitlich an einer Wand abstützen. Das äußere Bein locker vor und zurück schwingen, Oberkörper bleibt aufrecht. Schwung langsam größer werden lassen.',
+    why: 'Bereitet Hüfte, Beinbeuger und Hüftbeuger dynamisch auf Laufen und Sprünge vor.' },
+  { id: 'deep_squat', name: 'Tiefe Hocke', pattern: 'mob_dyn', cat: 'mobility', eq: 'koerper', level: 1, type: 'time', focus: ['lauf', 'rad'],
+    cue: 'Füße etwas breiter als hüftbreit, ganz tief in die Hocke, Fersen am Boden. Ellbogen drücken die Knie sanft nach außen, Brust aufrichten, ruhig hin und her wiegen.',
+    why: 'Öffnet Hüfte, Leiste und Sprunggelenke gleichzeitig.' },
+  { id: 'ham_stretch', name: 'Beinrückseite dehnen im Stand', pattern: 'mob_stretch', cat: 'mobility', eq: 'koerper', level: 1, type: 'time', perSide: true, focus: ['lauf', 'rad'],
+    cue: 'Ferse vor dem Körper aufsetzen, Zehen zeigen nach oben, Bein gestreckt. Hinteres Knie beugen, mit geradem Rücken aus der Hüfte nach vorn neigen, bis es hinten im Oberschenkel zieht.',
+    why: 'Hält die Oberschenkelrückseite geschmeidig – entlastet den unteren Rücken auf dem Rad.' },
+  { id: 'calf_stretch', name: 'Wadendehnung an der Wand', pattern: 'mob_stretch', cat: 'mobility', eq: 'koerper', level: 1, type: 'time', perSide: true, focus: ['lauf'],
+    cue: 'Hände an die Wand, hinteres Bein gestreckt, Ferse bleibt am Boden. Hüfte nach vorn schieben, bis die Wade zieht. Danach mit leicht gebeugtem Knie für die tiefe Wade wiederholen.',
+    why: 'Wade und Achillessehne nach dem Training lockern.' },
+  { id: 'child_pose', name: 'Kindhaltung (Rücken & Latissimus)', pattern: 'mob_stretch', cat: 'mobility', eq: 'koerper', level: 1, type: 'time', focus: ['schwimmen', 'rad'],
+    cue: 'Aus dem Fersensitz Oberkörper nach vorn ablegen, Arme weit nach vorn strecken. Gesäß Richtung Fersen sinken lassen, ruhig in den Rücken atmen.',
+    why: 'Dehnt Latissimus und Rückenstrecker – entspannt nach Schwimmen und langen Radeinheiten.' },
 ];
 
 export const byId = Object.fromEntries(EXERCISES.map((e) => [e.id, e]));
@@ -208,16 +229,16 @@ export const WEAK_SPOTS = {
 };
 
 const TARGETS = {
-  achilles: ['calf_sl', 'soleus', 'calf_weighted', 'pogo', 'ankle_mob', 'skip'],
+  achilles: ['calf_sl', 'soleus', 'calf_weighted', 'pogo', 'ankle_mob', 'skip', 'calf_stretch'],
   knie: ['step_up', 'split_squat', 'bulgarian', 'pistol_box', 'goblet', 'monster_walk', 'clamshell', 'sl_rdl'],
   huefte: ['clamshell', 'monster_walk', 'side_leg', 'sl_rdl', 'step_up', 'glute_bridge', 'hip_thrust', 'side_plank', 'bulgarian'],
-  ruecken: ['glute_bridge', 'hip_thrust', 'rdl', 'bird_dog', 'dead_bug', 'side_plank', 'pallof', 'suitcase', 'hip_flexor'],
-  schulter: ['external_rot', 'pull_apart', 'ytw', 'band_dislocate', 'row_kh', 'band_pulldown', 'inverted_row', 'pushup'],
-  nacken: ['pull_apart', 'ytw', 'open_book', 'row_kh', 'inverted_row', 'wgs'],
+  ruecken: ['glute_bridge', 'hip_thrust', 'rdl', 'bird_dog', 'dead_bug', 'side_plank', 'pallof', 'suitcase', 'hip_flexor', 'cat_cow', 'child_pose'],
+  schulter: ['external_rot', 'pull_apart', 'ytw', 'band_dislocate', 'row_kh', 'band_pulldown', 'band_row', 'inverted_row', 'pushup'],
+  nacken: ['pull_apart', 'ytw', 'open_book', 'row_kh', 'band_row', 'inverted_row', 'wgs', 'cat_cow'],
   rumpf: ['plank', 'dead_bug', 'hollow', 'side_plank', 'suitcase', 'bird_dog', 'pallof'],
-  beinbeuger: ['rdl', 'sl_rdl', 'trapbar', 'glute_bridge', 'hip_thrust', 'wgs'],
-  leiste: ['copenhagen', 'goblet', 'wgs', 'monster_walk'],
-  beweglichkeit: ['hip_flexor', 'pigeon', 'wgs', 'open_book', 'ankle_mob'],
+  beinbeuger: ['rdl', 'sl_rdl', 'trapbar', 'glute_bridge', 'hip_thrust', 'wgs', 'ham_stretch', 'leg_swing'],
+  leiste: ['copenhagen', 'goblet', 'wgs', 'monster_walk', 'deep_squat'],
+  beweglichkeit: ['hip_flexor', 'pigeon', 'wgs', 'open_book', 'ankle_mob', 'deep_squat', 'leg_swing', 'ham_stretch'],
   balance: ['sl_rdl', 'pistol_box', 'step_up', 'sl_hop', 'pogo', 'calf_sl'],
 };
 for (const e of EXERCISES) e.targets = Object.keys(TARGETS).filter((k) => TARGETS[k].includes(e.id));
@@ -226,7 +247,7 @@ export const PATTERNS = {
   squat: 'Kniebeuge', hinge: 'Hüftstreckung', single_leg: 'Einbeinig', calf: 'Wade/Achillessehne',
   hip: 'Hüftstabilität', pull: 'Zug', push: 'Druck', shoulder: 'Schulter',
   core_anti_ext: 'Rumpf vorn', core_lat: 'Rumpf seitlich', core_rot: 'Rumpf Rotation',
-  plyo: 'Sprungkraft', mobility: 'Beweglichkeit',
+  plyo: 'Sprungkraft', mob_dyn: 'Mobility zum Aufwärmen', mob_stretch: 'Dehnen zum Abschluss',
 };
 
 // Athletik-Tests (grobe Richtwerte für Ausdauersportler, keine Normtabelle)

@@ -35,15 +35,16 @@ export const PHASES = {
 };
 
 // Reihenfolge der Bewegungsmuster je Einheit. Sprungkraft steht vorne, solange man frisch ist.
+// Mobility wird davor (Aufwärmen) und danach (Dehnen) ergänzt, siehe MOBILITY.
 const TEMPLATES = {
   uebergang: {
-    A: ['mobility', 'core_anti_ext', 'hip', 'mobility', 'core_lat', 'shoulder', 'mobility'],
-    B: ['mobility', 'core_rot', 'calf', 'mobility', 'core_anti_ext', 'hip', 'mobility'],
+    A: ['core_anti_ext', 'hip', 'core_lat', 'shoulder'],
+    B: ['core_rot', 'calf', 'core_anti_ext', 'hip'],
   },
   grundlage: {
-    A: ['squat', 'pull', 'single_leg', 'push', 'core_anti_ext', 'calf', 'mobility'],
-    B: ['hinge', 'shoulder', 'single_leg', 'pull', 'core_lat', 'hip', 'mobility'],
-    C: ['single_leg', 'pull', 'hinge', 'core_rot', 'calf', 'push', 'mobility'],
+    A: ['squat', 'pull', 'single_leg', 'push', 'core_anti_ext', 'calf'],
+    B: ['hinge', 'shoulder', 'single_leg', 'pull', 'core_lat', 'hip'],
+    C: ['single_leg', 'pull', 'hinge', 'core_rot', 'calf', 'push'],
   },
   kraft: {
     A: ['squat', 'pull', 'hinge', 'push', 'core_lat', 'calf'],
@@ -54,9 +55,13 @@ const TEMPLATES = {
     B: ['plyo', 'hinge', 'pull', 'shoulder', 'core_rot', 'hip'],
   },
   taper: {
-    A: ['plyo', 'single_leg', 'pull', 'core_anti_ext', 'mobility'],
+    A: ['plyo', 'single_leg', 'pull', 'core_anti_ext'],
   },
 };
+
+// Jede Einheit = Mobility zum Aufwärmen + Kraft/Stabi + Dehnen zum Abschluss: [Aufwärmen, Dehnen]
+const MOBILITY = { uebergang: [3, 3], grundlage: [2, 2], kraft: [2, 2], erhalt: [2, 2], taper: [2, 1] };
+export const BLOCKS = { warm: 'Mobility · Aufwärmen', main: 'Kraft & Stabilität', cool: 'Dehnen · Abschluss' };
 
 // Zusatzübung je nach schwächster Disziplin (erstes Muster, das noch nicht in der Einheit ist)
 const FOCUS_EXTRA = { schwimmen: ['shoulder', 'pull'], rad: ['hip', 'hinge'], lauf: ['calf', 'hip'] };
@@ -136,14 +141,37 @@ export function sessionEquipment(athlete, index) {
   return ownEquipment(athlete, index) ?? athlete.equipment ?? [];
 }
 
-export function alternatives(exId, athlete, equipment = athlete.equipment) {
+// Übungen mit gleichem Bewegungsmuster; exclude = Übungen, die schon in der Einheit stehen
+export function alternatives(exId, athlete, equipment = athlete.equipment, exclude = []) {
   const ex = byId[exId];
   const eq = eqSet(equipment);
-  return EXERCISES.filter((e) => e.pattern === ex.pattern && e.id !== exId && eq.has(e.eq) && e.level <= athlete.level + 1);
+  return EXERCISES.filter((e) => e.pattern === ex.pattern && e.id !== exId && !exclude.includes(e.id)
+    && eq.has(e.eq) && e.level <= athlete.level + 1);
+}
+
+// Austauschmöglichkeiten für einen Platz in der Einheit. Beim Schwachstellen-Platz zählt
+// die Schwachstelle statt des Bewegungsmusters.
+export function slotAlternatives(item, athlete, equipment, exclude = []) {
+  if (!item.weakKey) return alternatives(item.exId, athlete, equipment, exclude);
+  const eq = eqSet(equipment);
+  return EXERCISES.filter((e) => e.targets.includes(item.weakKey) && e.id !== item.exId && !exclude.includes(e.id)
+    && eq.has(e.eq) && e.level <= athlete.level + 1);
 }
 
 function pick(pattern, athlete, phaseKey, variant, used, weak = [], filter = (e) => e.pattern === pattern) {
   const eq = availableEq(athlete);
+  if (pattern?.startsWith('mob_')) {
+    // Mobility: alle passenden Übungen der Reihe nach durchwechseln (Schwachstellen und
+    // schwächste Disziplin zuerst), schon verwendete überspringen
+    const all = EXERCISES.filter((e) => filter(e) && eq.has(e.eq));
+    const ms = (e) => (weakMatches(e, weak).length ? 2 : 0) + (e.focus.includes(athlete.weakness) ? 1 : 0);
+    all.sort((a, b) => ms(b) - ms(a) || a.id.localeCompare(b.id));
+    for (let k = 0; k < all.length; k++) {
+      const e = all[(variant + k) % all.length];
+      if (!used.has(e.id)) return e;
+    }
+    return null;
+  }
   const pool = EXERCISES.filter((e) => filter(e) && !used.has(e.id));
   let c = pool.filter((e) => eq.has(e.eq) && e.level <= athlete.level);
   if (!c.length) c = pool.filter((e) => eq.has(e.eq));
@@ -189,20 +217,27 @@ export function buildSession(profile, phaseKey, key, sessionIndex, today = new D
   const tpl = TEMPLATES[phaseKey][key];
   const patterns = [...tpl];
   const extra = (FOCUS_EXTRA[athlete.weakness] || []).find((p) => !tpl.includes(p));
-  if (extra && phaseKey !== 'uebergang') patterns.splice(patterns.length - (patterns.at(-1) === 'mobility' ? 1 : 0), 0, extra);
+  if (extra && phaseKey !== 'uebergang') patterns.push(extra);
   // Alle 4 Wochen wechseln die Übungsvarianten (Mesozyklus)
   const block = Math.floor(Number(isoWeek(today).slice(-2)) / 4);
   const weak = weakSpots(athlete).map((w) => w.key);
   const used = new Set();
   const items = [];
-  patterns.forEach((pattern, slot) => {
+  const [nWarm, nCool] = MOBILITY[phaseKey];
+  const slots = [
+    ...Array.from({ length: nWarm }, (_, j) => ({ pattern: 'mob_dyn', slot: `mw${j}`, part: 'warm', v: (sessionIndex + block) * nWarm + j })),
+    ...patterns.map((pattern, slot) => ({ pattern, slot, part: 'main', v: sessionIndex + block + slot })),
+    ...Array.from({ length: nCool }, (_, j) => ({ pattern: 'mob_stretch', slot: `mc${j}`, part: 'cool', v: (sessionIndex + block) * nCool + j })),
+  ];
+  for (const { pattern, slot, part, v } of slots) {
     const swapKey = `${phaseKey}:${key}:${slot}`;
+    // Getauschte Übung nur übernehmen, wenn sie noch zum Platz und zur Ausrüstung passt
     let ex = athlete.swaps?.[swapKey] ? byId[athlete.swaps[swapKey]] : null;
-    if (!ex || used.has(ex.id) || !eq.has(ex.eq)) ex = pick(pattern, athlete, phaseKey, sessionIndex + block + slot, used, weak);
-    if (!ex) return;
+    if (!ex || ex.pattern !== pattern || used.has(ex.id) || !eq.has(ex.eq)) ex = pick(pattern, athlete, phaseKey, v, used, weak);
+    if (!ex) continue;
     used.add(ex.id);
-    items.push({ slot, swapKey, exId: ex.id, ...prescribe(ex, phaseKey, athlete) });
-  });
+    items.push({ slot, swapKey, part, exId: ex.id, ...prescribe(ex, phaseKey, athlete) });
+  }
 
   // Eine Zusatzübung für eine Schwachstelle, die in dieser Einheit noch nicht abgedeckt ist
   if (weak.length && phaseKey !== 'taper') {
@@ -213,8 +248,9 @@ export function buildSession(profile, phaseKey, key, sessionIndex, today = new D
       let ex = athlete.swaps?.[swapKey] ? byId[athlete.swaps[swapKey]] : null;
       if (!ex || used.has(ex.id) || !ex.targets.includes(k) || !eq.has(ex.eq)) ex = pick(null, athlete, phaseKey, block, used, [k], (e) => e.targets.includes(k));
       if (!ex) continue;
-      const at = items.length && byId[items.at(-1).exId].cat === 'mobility' ? items.length - 1 : items.length;
-      items.splice(at, 0, { slot: 'w', swapKey, exId: ex.id, ...prescribe(ex, phaseKey, athlete) });
+      // vor das Dehnen am Ende
+      const cool = items.findIndex((it) => it.part === 'cool');
+      items.splice(cool < 0 ? items.length : cool, 0, { slot: 'w', swapKey, part: 'main', weakKey: k, exId: ex.id, ...prescribe(ex, phaseKey, athlete) });
       break;
     }
   }
@@ -232,7 +268,7 @@ export function buildWeek(athlete, today = new Date()) {
 }
 
 export function estimateMinutes(session) {
-  let sec = 300; // Aufwärmen
+  let sec = 180; // lockeres Einlaufen/-radeln, die Mobility-Übungen zählen extra
   for (const it of session.items) {
     const ex = byId[it.exId];
     const sides = ex.perSide ? 2 : 1;

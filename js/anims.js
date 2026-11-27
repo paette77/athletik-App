@@ -220,6 +220,34 @@ export const ANIMS = {
     { hip: [100, 134], t: 172, kn1: [140, 144], n1: [112, 146], f1: 90, n2: [22, 142], f2: -90, a1: 15, e1: 10 },
     { hip: [100, 134], t: 112, h: 20, kn1: [140, 144], n1: [112, 146], f1: 90, n2: [22, 142], f2: -90, a1: 70, e1: 90 },
   ] },
+  cat_cow: { dur: 3600, keys: [
+    { hip: [80, 99], t: 86, h: -50, n1: [42, 146], f1: -90, w1: [126, 146] },
+    { hip: [80, 108], t: 95, h: 50, n1: [42, 146], f1: -90, w1: [126, 146] },
+  ] },
+  leg_swing: { dur: 1400, props: [{ wall: 40 }], keys: [
+    { hip: [106, 68], n2: [104, 146], f2: 90, l1: 72, k1: 62, f1: 150, w2: [52, 40], a1: -25, e1: 0 },
+    { hip: [106, 68], n2: [104, 146], f2: 90, l1: -32, k1: -44, f1: 40, w2: [52, 40], a1: 25, e1: 50 },
+  ] },
+  deep_squat: { dur: 3000, keys: [
+    { hip: [88, 122], t: 158, h: 12, n1: FOOT, w1: [120, 98] },
+    { hip: [92, 118], t: 166, h: 6, n1: FOOT, w1: [124, 94] },
+  ] },
+  ham_stretch: { dur: 3600, keys: [
+    { hip: [104, 82], t: 174, n1: [146, 146], f1: 165, n2: [96, 146], f2: 90, a1: -10, e1: 30 },
+    { hip: [98, 84], t: 128, h: 25, n1: [146, 146], f1: 165, n2: [96, 146], f2: 90, w1: [132, 108] },
+  ] },
+  calf_stretch: { dur: 3600, props: [{ wall: 160 }], keys: [
+    { hip: [104, 82], t: 165, h: 10, n1: [64, 146], f1: 90, n2: [128, 146], f2: 90, w1: [156, 44] },
+    { hip: [110, 86], t: 160, h: 10, n1: [64, 146], f1: 90, n2: [128, 146], f2: 90, w1: [156, 44] },
+  ] },
+  child_pose: { dur: 3600, keys: [
+    { hip: [84, 118], t: 80, h: -10, kn1: [112, 142], n1: [74, 146], f1: -90, w1: [174, 144] },
+    { hip: [76, 128], t: 84, h: -14, kn1: [112, 142], n1: [74, 146], f1: -90, w1: [172, 144] },
+  ] },
+  band_row: { props: [{ band: ['wr1', [204, 40]] }, { w: 'wr1', r: 4 }], keys: [
+    { hip: [102, 72], t: 172, n1: [116, 146], n2: [94, 146], a1: 80, e1: 86 },
+    { hip: [102, 72], t: 176, n1: [116, 146], n2: [94, 146], a1: -40, e1: 84 },
+  ] },
 };
 
 // Arbeitende (bzw. bei Mobility: gedehnte) Muskeln, farbig markiert. Namen siehe MUSCLE_NAMES in anim.js.
@@ -272,4 +300,11 @@ export const MUSCLES = {
   wgs: { stretch: true, work: ['hipflex2', 'ham1'] },
   pigeon: { stretch: true, work: ['glute'] },
   band_dislocate: { stretch: true, work: ['chest', 'delt'] },
+  cat_cow: { stretch: true, work: ['back', 'lowback'] },
+  leg_swing: { stretch: true, work: ['ham1', 'hipflex1'] },
+  deep_squat: { stretch: true, work: ['glute', 'calf', 'lowback'] },
+  ham_stretch: { stretch: true, work: ['ham1', 'calf1'] },
+  calf_stretch: { stretch: true, work: ['calf1'] },
+  child_pose: { stretch: true, work: ['back', 'lowback'] },
+  band_row: { work: ['back', 'bic'] },
 };

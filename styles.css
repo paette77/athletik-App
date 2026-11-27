@@ -171,6 +171,26 @@ main { max-width: 760px; margin: 0 auto; padding: 16px 16px calc(96px + var(--sa
 .exlist li { display: flex; justify-content: space-between; gap: 10px; padding: 7px 0; border-top: 1px solid var(--line); font-size: .93rem; }
 .exlist li:first-child { border-top: 0; }
 .exlist .dose { color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.exlist li.part-head {
+  display: block; border-top: 0; padding: 12px 0 2px; font-size: .72rem; font-weight: 700;
+  text-transform: uppercase; letter-spacing: .05em; color: var(--muted);
+}
+.exlist li.part-head:first-child { padding-top: 4px; }
+.exlist li.part-head + li { border-top: 0; }
+.exlist .ex-right { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+.swap-btn {
+  width: 34px; height: 34px; margin: -6px -6px -6px 0; border: 0; border-radius: 10px; background: none;
+  color: var(--accent); font-size: 1.05rem; cursor: pointer;
+}
+.swap-btn:hover, .exlist li.open .swap-btn { background: var(--surface-2, rgba(127, 127, 127, .14)); }
+.exlist li.swap-panel { display: block; border-top: 0; padding: 2px 0 10px; }
+.swap-opt {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; text-align: left;
+  padding: 9px 12px; margin-bottom: 6px; border-radius: 12px; border: 1px solid var(--line);
+  background: var(--surface); color: inherit; font: inherit; font-size: .9rem; cursor: pointer;
+}
+.swap-opt:hover { border-color: var(--accent); }
+.wo-part { font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--accent); margin-top: 2px; }
 
 /* Übungsbibliothek */
 .filters { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 8px; scrollbar-width: none; }

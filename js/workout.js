@@ -1,6 +1,6 @@
 // Workout-Begleiter: führt Schritt für Schritt durch eine Einheit.
 import { byId, EQUIPMENT, WEAK_SPOTS } from './data.js';
-import { alternatives, prescribe, isoWeek, PHASES, weakSpots, weakMatches } from './plan.js';
+import { slotAlternatives, prescribe, isoWeek, PHASES, weakSpots, weakMatches, BLOCKS } from './plan.js';
 import { mountAnim } from './anim.js';
 import * as store from './store.js';
 
@@ -168,6 +168,7 @@ function renderWork() {
   }
   const weak = weakMatches(ex, weakSpots(wo.athlete).map((w) => w.key));
   return `${header()}
+    ${it.part ? `<div class="wo-part">${esc(BLOCKS[it.part])}</div>` : ''}
     <div class="wo-name">${esc(ex.name)}</div>
     ${weak.length ? `<div class="weak-tag" style="margin:0 0 6px">★ Arbeitet an deiner Schwachstelle: ${weak.map((k) => esc(WEAK_SPOTS[k])).join(', ')}</div>` : ''}
     <div class="anim-box wo-anim" data-ex="${ex.id}"></div>
@@ -201,10 +202,10 @@ function renderRest() {
 }
 
 function renderSwap() {
-  const alts = alternatives(cur().exId, wo.athlete, wo.equipment);
+  const alts = slotAlternatives(cur(), wo.athlete, wo.equipment, wo.items.map((x) => x.exId));
   return `${header()}
     <div class="wo-name">Übung tauschen</div>
-    <p class="muted">Statt <b>${esc(curEx().name)}</b> – gleiches Bewegungsmuster, passend zu deiner Ausrüstung. Der Tausch gilt auch für künftige Einheiten.</p>
+    <p class="muted">Statt <b>${esc(curEx().name)}</b> – ${cur().weakKey ? 'arbeitet an derselben Schwachstelle' : 'gleiches Bewegungsmuster'}, passend zu deiner Ausrüstung. Der Tausch gilt auch für künftige Einheiten.</p>
     <div class="swaplist">${alts.length ? alts.map((a) => `<button data-act="swapTo" data-id="${a.id}"><b>${esc(a.name)}</b><br><span class="muted small">${esc(EQUIPMENT[a.eq])} · Stufe ${a.level}</span></button>`).join('') : '<p class="muted">Keine Alternative mit deiner Ausrüstung.</p>'}</div>
     <div class="wo-actions"><button class="btn block secondary" data-act="swapCancel">Zurück</button></div>`;
 }

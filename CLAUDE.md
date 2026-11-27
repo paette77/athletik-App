@@ -26,6 +26,8 @@ Sprache in Gesprächen, UI und Doku: Deutsch.
 - `dev/animationen.html` – Prüfseite: alle Keyframes nebeneinander (`?from=0&n=8`, Häkchen „Animiert“)
 - Schwachstellen: `WEAK_SPOTS` + Zuordnung `targets` in `data.js`; `weakSpots(athlete)` in `plan.js` = Profil-Auswahl + Tests unter Richtwert. Passende Übungen bekommen ★, werden bei der Auswahl bevorzugt, und jede Einheit (außer Taper) enthält mindestens eine davon.
 - Ausrüstung je Einheit: `athlete.sessionSetup[i] = { equipment }` (i = 1./2./3. Einheit der Woche, `equipment: null` = Profil). Einstellbar im Plan unter „Ausrüstung ändern“. Wochentage wurden bewusst wieder entfernt (Nutzerwunsch). `eqSet()` in `plan.js`: Studio (`gym`) schließt Kurzhanteln, Stange und Band ein. Getauschte Übungen, die die Ausrüstung der Einheit nicht hergibt, werden neu gewählt.
+- Aufbau jeder Einheit (`buildSession`): Mobility zum Aufwärmen (Muster `mob_dyn`) → Kraft & Stabilität (Vorlage aus `TEMPLATES`) → Dehnen zum Abschluss (`mob_stretch`). Anzahl je Phase in `MOBILITY`, Überschriften in `BLOCKS`, jedes Item hat `part` (warm/main/cool). Mobility-Übungen werden über alle passenden Übungen rotiert.
+- Übungen tauschen: im Plan per ⇄ an jeder Übung und im Workout. Gespeichert in `athlete.swaps[phase:Einheit:Platz]` (Platz = Index in der Vorlage, `mw0`/`mc0` für Mobility, `w` für den Schwachstellen-Platz) und gilt für die folgenden Wochen. Auswahl über `slotAlternatives()`: gleiches Muster bzw. beim Schwachstellen-Platz gleiche Schwachstelle; ein gespeicherter Tausch wird ignoriert, wenn er nicht mehr zum Muster oder zur Ausrüstung passt.
 - `sw.js` – neue JS-Dateien in `SHELL` eintragen und `CACHE`-Version erhöhen.
 
 ## Grundregeln
