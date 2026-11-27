@@ -1,6 +1,6 @@
 // Workout-Begleiter: führt Schritt für Schritt durch eine Einheit.
 import { byId, EQUIPMENT, WEAK_SPOTS } from './data.js';
-import { slotAlternatives, prescribe, isoWeek, PHASES, weakSpots, weakMatches, BLOCKS } from './plan.js';
+import { slotAlternatives, prescribe, quickDose, isoWeek, PHASES, weakSpots, weakMatches, BLOCKS } from './plan.js';
 import { mountAnim } from './anim.js';
 import * as store from './store.js';
 
@@ -39,6 +39,7 @@ async function keepAwake(on) {
 export function startWorkout(athlete, session, onDone) {
   wo = {
     athlete, onDone, phaseKey: session.phaseKey, key: session.key, equipment: session.equipment,
+    quick: session.quick || null, title: session.title || `Einheit ${session.key}`,
     items: session.items.map((it) => ({ ...it })),
     results: session.items.map((it) => ({ exId: it.exId, sets: [] })),
     i: 0, set: 0, mode: 'work', pending: null, timer: null, showCue: false,
@@ -119,7 +120,7 @@ function targetText(it, ex) {
 function header() {
   const pct = Math.round((doneSets() / totalSets()) * 100);
   return `<div class="wo-top">
-      <span class="muted small">Einheit ${esc(wo.key)} · Übung ${Math.min(wo.i + 1, wo.items.length)}/${wo.items.length}</span>
+      <span class="muted small">${esc(wo.title)} · Übung ${Math.min(wo.i + 1, wo.items.length)}/${wo.items.length}</span>
       <button class="btn ghost" data-act="quit" aria-label="Einheit beenden">Beenden</button>
     </div>
     <div class="progress"><div style="width:${pct}%"></div></div>`;
@@ -168,7 +169,7 @@ function renderWork() {
   }
   const weak = weakMatches(ex, weakSpots(wo.athlete).map((w) => w.key));
   return `${header()}
-    ${it.part ? `<div class="wo-part">${esc(BLOCKS[it.part])}</div>` : ''}
+    ${it.part && new Set(wo.items.map((x) => x.part)).size > 1 ? `<div class="wo-part">${esc(BLOCKS[it.part])}</div>` : ''}
     <div class="wo-name">${esc(ex.name)}</div>
     ${weak.length ? `<div class="weak-tag" style="margin:0 0 6px">★ Arbeitet an deiner Schwachstelle: ${weak.map((k) => esc(WEAK_SPOTS[k])).join(', ')}</div>` : ''}
     <div class="anim-box wo-anim" data-ex="${ex.id}"></div>
@@ -205,7 +206,7 @@ function renderSwap() {
   const alts = slotAlternatives(cur(), wo.athlete, wo.equipment, wo.items.map((x) => x.exId));
   return `${header()}
     <div class="wo-name">Übung tauschen</div>
-    <p class="muted">Statt <b>${esc(curEx().name)}</b> – ${cur().weakKey ? 'arbeitet an derselben Schwachstelle' : 'gleiches Bewegungsmuster'}, passend zu deiner Ausrüstung. Der Tausch gilt auch für künftige Einheiten.</p>
+    <p class="muted">Statt <b>${esc(curEx().name)}</b> – ${cur().anyMob ? 'andere Mobility- und Dehnübungen' : cur().weakKey ? 'arbeitet an derselben Schwachstelle' : 'gleiches Bewegungsmuster'}, passend zu deiner Ausrüstung.${wo.quick ? '' : ' Der Tausch gilt auch für künftige Einheiten.'}</p>
     <div class="swaplist">${alts.length ? alts.map((a) => `<button data-act="swapTo" data-id="${a.id}"><b>${esc(a.name)}</b><br><span class="muted small">${esc(EQUIPMENT[a.eq])} · Stufe ${a.level}</span></button>`).join('') : '<p class="muted">Keine Alternative mit deiner Ausrüstung.</p>'}</div>
     <div class="wo-actions"><button class="btn block secondary" data-act="swapCancel">Zurück</button></div>`;
 }
@@ -213,7 +214,7 @@ function renderSwap() {
 function renderFinish() {
   const min = Math.max(1, Math.round((Date.now() - wo.startedAt) / 60000));
   const n = doneSets();
-  return `<div class="wo-top"><span class="muted small">Einheit ${esc(wo.key)}</span></div>
+  return `<div class="wo-top"><span class="muted small">${esc(wo.title)}</span></div>
     <div class="wo-name">${n ? 'Stark gemacht! 💪' : 'Einheit beenden'}</div>
     <div class="kpis">
       <div class="kpi"><b>${n}</b><span>Sätze</span></div>
@@ -292,12 +293,16 @@ function onClick(e) {
     case 'swapCancel': wo.mode = 'work'; render(); break;
     case 'swapTo': {
       const ex = byId[b.dataset.id];
-      wo.items[wo.i] = { ...it, exId: ex.id, ...prescribe(ex, wo.phaseKey, wo.athlete) };
+      const dose = wo.quick ? { ...quickDose(ex, wo.quick.type, wo.phaseKey, wo.athlete), sets: it.sets } : prescribe(ex, wo.phaseKey, wo.athlete);
+      wo.items[wo.i] = { ...it, exId: ex.id, ...dose };
       wo.results[wo.i] = { exId: ex.id, sets: [] };
       wo.set = 0;
-      wo.athlete.swaps ||= {};
-      wo.athlete.swaps[it.swapKey] = ex.id;
-      store.save();
+      // Nur Plan-Einheiten merken sich den Tausch für die nächsten Wochen
+      if (it.swapKey) {
+        wo.athlete.swaps ||= {};
+        wo.athlete.swaps[it.swapKey] = ex.id;
+        store.save();
+      }
       wo.mode = 'work'; render(); break;
     }
     case 'quit': stopTimer(); wo.mode = 'finish'; render(); break;
@@ -314,6 +319,7 @@ function onClick(e) {
       store.addLog(wo.athlete, {
         id: store.newId(), date: now.toISOString(), week: isoWeek(now),
         sessionKey: wo.key, phase: wo.phaseKey, phaseName: PHASES[wo.phaseKey].short,
+        ...(wo.quick ? { quick: wo.quick.type, title: wo.title } : {}),
         durationMin: Math.max(1, Math.round((Date.now() - wo.startedAt) / 60000)),
         rpe: Number(document.getElementById('rpe').value),
         note: document.getElementById('note').value.trim(),

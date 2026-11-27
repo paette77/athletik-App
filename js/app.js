@@ -1,5 +1,6 @@
 import { EXERCISES, byId, EQUIPMENT, CATEGORIES, DISCIPLINES, LEVELS, TESTS, PATTERNS, WEAK_SPOTS } from './data.js';
-import { PHASES, PHASE_WINDOWS, buildWeek, estimateMinutes, isoWeek, parseDate, eqSet, weakSpots, weakMatches, slotAlternatives, BLOCKS } from './plan.js';
+import { PHASES, PHASE_WINDOWS, buildWeek, estimateMinutes, isoWeek, parseDate, eqSet, weakSpots, weakMatches, slotAlternatives, BLOCKS,
+  buildQuick, quickDose, QUICK_TYPES, QUICK_WHEN, QUICK_MINUTES } from './plan.js';
 import { mountAnim } from './anim.js';
 import { lineChart, barChart } from './charts.js';
 import { startWorkout } from './workout.js';
@@ -66,7 +67,8 @@ function countdownText(a, days) {
   return `Noch ${w ? `${w} ${w === 1 ? 'Woche' : 'Wochen'}` : ''}${w && d ? ' und ' : ''}${d ? `${d} ${d === 1 ? 'Tag' : 'Tage'}` : ''} bis ${race}`;
 }
 
-function renderPlan(a) {
+function renderPlan(a, sub) {
+  if (sub === 'quick') return renderQuick(a);
   const wk = buildWeek(a);
   const ph = PHASES[wk.phase.key];
   const weekLogs = a.logs.filter((l) => l.week === wk.week);
@@ -153,6 +155,12 @@ function renderPlan(a) {
       <p class="small muted" style="margin:0">Übungen mit ★ arbeiten gezielt daran; jede Einheit enthält mindestens eine davon. Bei akuten Schmerzen erst ärztlich abklären und nur schmerzfrei trainieren.</p>
     </div>` : `<p class="small muted">Tipp: Trag im <a href="#/athleten/${a.id}">Profil</a> deine Schwachstellen ein oder mach die <a href="#/fortschritt">Athletik-Tests</a> – dann bekommt jede Einheit gezielte Übungen dafür.</p>`}
 
+    <a class="card quick-card" href="#/plan/quick">
+      <span class="quick-icon" aria-hidden="true">⚡</span>
+      <span><b>Quick Session</b><br><span class="small muted">Kurz dehnen, mobilisieren oder Kraft – nach dem Training oder einfach so, 5–20 min.</span></span>
+      <span class="quick-go" aria-hidden="true">›</span>
+    </a>
+
     <div class="section-title">Diese Woche · ${wk.sessions.length} ${wk.sessions.length === 1 ? 'Einheit' : 'Einheiten'}${allDone ? ' · alles erledigt 🎉' : ''}</div>
     ${sessionsHtml}
 
@@ -165,7 +173,7 @@ function renderPlan(a) {
     </div>
 
     ${recent.length ? `<div class="section-title">Zuletzt trainiert</div>
-      <div class="card"><ul class="exlist">${recent.map((l) => `<li><span>${fmtDate(l.date, { weekday: 'short', day: '2-digit', month: '2-digit' })} · Einheit ${esc(l.sessionKey)} <span class="muted small">(${esc(l.phaseName || '')})</span></span>
+      <div class="card"><ul class="exlist">${recent.map((l) => `<li><span>${fmtDate(l.date, { weekday: 'short', day: '2-digit', month: '2-digit' })} · ${esc(l.title || `Einheit ${l.sessionKey}`)} <span class="muted small">(${esc(l.phaseName || '')})</span></span>
         <span class="dose">${l.items.reduce((n, i) => n + i.sets.length, 0)} Sätze · RPE ${l.rpe}</span></li>`).join('')}</ul></div>` : ''}
   `;
 
@@ -221,6 +229,95 @@ function renderPlan(a) {
 let openSetup = null;
 let openSwap = null; // "Einheit:Übung", deren Tauschliste offen ist
 const EQ_SHORT = { band: 'Band', kh: 'Kurzhanteln', stange: 'Klimmzugstange', gym: 'Studio' };
+
+// ---------------------------------------------------------------- Quick Session
+let quick = null; // { athleteId, session, openSwap }
+
+function renderQuick(a) {
+  const prefs = { type: 'dehnen', when: 'frei', minutes: 10, ...(a.quickPrefs || {}) };
+  // Jeden Tag eine etwas andere Auswahl, „Andere Übungen“ mischt neu
+  if (!quick || quick.athleteId !== a.id) quick = { athleteId: a.id, session: buildQuick(a, { ...prefs, seed: Math.floor(Date.now() / 864e5) }), openSwap: null };
+  const s = quick.session, o = s.quick;
+  const seg = (name, map, val) => `<div class="seg">${Object.entries(map).map(([k, v]) =>
+    `<label><input type="radio" name="${name}" value="${k}" ${String(val) === String(k) ? 'checked' : ''}>${v}</label>`).join('')}</div>`;
+  const multiPart = new Set(s.items.map((it) => it.part)).size > 1;
+  const weakKeys = weakSpots(a).map((w) => w.key);
+  const eqList = a.equipment?.length ? a.equipment.map((k) => EQ_SHORT[k] || EQUIPMENT[k]).join(', ') : 'nur Körpergewicht';
+
+  const list = s.items.map((it, j) => {
+    const ex = byId[it.exId];
+    const amount = it.time ? `${it.time} s` : `${it.reps}`;
+    const dose = `${it.sets > 1 ? `${it.sets} × ` : ''}${amount}${ex.perSide ? ' /Seite' : ''}`;
+    const head = multiPart && it.part !== s.items[j - 1]?.part ? `<li class="part-head">${esc(BLOCKS[it.part])}</li>` : '';
+    const m = weakMatches(ex, weakKeys);
+    const tag = m.length ? `<span class="weak-tag">★ ${m.map((k) => esc(WEAK_SPOTS[k])).join(', ')}</span>` : '';
+    const isOpen = quick.openSwap === j;
+    let panel = '';
+    if (isOpen) {
+      const alts = slotAlternatives(it, a, a.equipment, s.items.map((x) => x.exId));
+      panel = `<li class="swap-panel"><div>
+        <p class="small muted" style="margin:0 0 6px">Statt <b>${esc(ex.name)}</b> – ${it.anyMob ? 'andere Mobility- und Dehnübungen' : 'gleiches Bewegungsmuster'}.</p>
+        ${alts.length ? alts.map((x) => `<button class="swap-opt" data-qswapto="${j}" data-id="${x.id}"><b>${esc(x.name)}</b><span class="small muted">${esc(EQUIPMENT[x.eq])}${x.cat === 'mobility' ? ` · ${esc(PATTERNS[x.pattern])}` : ` · Stufe ${x.level}`}</span></button>`).join('')
+          : '<p class="small muted" style="margin:0">Keine Alternative mit deiner Ausrüstung.</p>'}
+      </div></li>`;
+    }
+    return `${head}<li class="${isOpen ? 'open' : ''}"><span>${esc(ex.name)}${tag}</span>
+      <span class="ex-right"><span class="dose">${dose}</span>
+      <button class="swap-btn" data-qswap="${j}" aria-expanded="${isOpen}" aria-label="${esc(ex.name)} austauschen" title="Austauschen">⇄</button></span></li>${panel}`;
+  }).join('');
+
+  view.innerHTML = `
+    <p class="small" style="margin:0 0 6px"><a href="#/plan">‹ Zurück zum Plan</a></p>
+    <h1>⚡ Quick Session</h1>
+    <div class="card">
+      <div class="field"><span class="small muted" style="font-weight:600">Was möchtest du machen?</span>${seg('qtype', Object.fromEntries(Object.entries(QUICK_TYPES).map(([k, v]) => [k, v.label])), o.type)}</div>
+      <div class="field" style="margin-top:12px"><span class="small muted" style="font-weight:600">Wann?</span>${seg('qwhen', QUICK_WHEN, o.when)}</div>
+      <div class="field" style="margin-top:12px"><span class="small muted" style="font-weight:600">Dauer</span>${seg('qmin', Object.fromEntries(QUICK_MINUTES.map((m) => [m, `${m} min`])), o.minutes)}</div>
+    </div>
+
+    <div class="card session">
+      <div class="session-head">
+        <div class="row"><div class="session-letter">⚡</div>
+          <div><h3 style="margin:0">${esc(s.title)}</h3>
+          <div class="small muted">ca. ${estimateMinutes(s)} min · ${s.items.length} Übungen${{ lauf: ' · nach dem Laufen', rad: ' · nach dem Radfahren', schwimmen: ' · nach dem Schwimmen' }[o.when] || ''}</div></div></div>
+      </div>
+      <p class="small muted" style="margin:8px 0 0">${esc(QUICK_TYPES[o.type].tip)}${(o.type === 'kraft' || o.type === 'rumpf') ? ` · 🏋 ${esc(eqList)}` : ''}</p>
+      ${s.items.length ? `<ul class="exlist">${list}</ul>` : '<p class="muted">Mit deiner Ausrüstung passt hier leider keine Übung. Ergänze sie im Profil.</p>'}
+      <div class="row wrap" style="margin-top:12px">
+        <button class="btn block" data-qstart ${s.items.length ? '' : 'disabled'}>Quick Session starten</button>
+        <button class="btn block secondary" data-qreroll>Andere Übungen</button>
+      </div>
+    </div>
+    <p class="small muted">Die Quick Session zählt nicht zu deinen geplanten Einheiten der Woche, wird aber im Verlauf gespeichert.</p>`;
+
+  const rebuild = (seed = o.seed) => { quick.session = buildQuick(a, { ...a.quickPrefs, seed }); quick.openSwap = null; renderQuick(a); };
+  view.querySelectorAll('input[name^="q"]').forEach((r) => {
+    r.onchange = () => {
+      const key = { qtype: 'type', qwhen: 'when', qmin: 'minutes' }[r.name];
+      a.quickPrefs = { ...prefs, [key]: key === 'minutes' ? Number(r.value) : r.value };
+      store.upsertAthlete(a);
+      rebuild();
+    };
+  });
+  view.querySelector('[data-qreroll]').onclick = () => { a.quickPrefs = prefs; rebuild(o.seed + 1); };
+  view.querySelectorAll('[data-qswap]').forEach((b) => {
+    b.onclick = () => { const j = Number(b.dataset.qswap); quick.openSwap = quick.openSwap === j ? null : j; renderQuick(a); };
+  });
+  view.querySelectorAll('[data-qswapto]').forEach((b) => {
+    b.onclick = () => {
+      const j = Number(b.dataset.qswapto), ex = byId[b.dataset.id], it = s.items[j];
+      s.items[j] = { ...it, anyMob: ex.cat === 'mobility', exId: ex.id, ...quickDose(ex, o.type, s.phaseKey, a), sets: it.sets };
+      quick.openSwap = null; renderQuick(a);
+    };
+  });
+  view.querySelector('[data-qstart]').onclick = () => {
+    const before = a.logs.length;
+    startWorkout(a, s, () => {
+      // Gespeichert → zurück zum Plan (dort unter „Zuletzt trainiert“), sonst hier bleiben
+      if (a.logs.length > before) { quick = null; location.hash = '#/plan'; } else route();
+    });
+  };
+}
 
 // ---------------------------------------------------------------- Übungen
 const lib = { cat: '', disc: '', q: '', onlyAvail: false, onlyWeak: false };
@@ -295,7 +392,9 @@ function renderProgress(a) {
   const now = new Date();
   const weeks = [];
   for (let k = 11; k >= 0; k--) { const d = new Date(now); d.setDate(d.getDate() - k * 7); weeks.push(isoWeek(d)); }
-  const perWeek = weeks.map((w) => ({ label: w.slice(-2), value: a.logs.filter((l) => l.week === w).length }));
+  // Quick Sessions zählen nicht zu den geplanten Einheiten
+  const perWeek = weeks.map((w) => ({ label: w.slice(-2), value: a.logs.filter((l) => l.week === w && !l.quick).length }));
+  const quickCount = a.logs.filter((l) => l.quick).length;
   const cutoff = Date.now() - 28 * 864e5;
   const recent = a.logs.filter((l) => +new Date(l.date) >= cutoff);
   const avgRpe = recent.length ? (recent.reduce((s, l) => s + l.rpe, 0) / recent.length).toFixed(1) : '–';
@@ -336,7 +435,7 @@ function renderProgress(a) {
       <div class="kpi"><b>${avgRpe}</b><span>Ø Anstrengung (4 Wo.)</span></div>
     </div>
     <div class="card"><h3>Einheiten pro Woche</h3>${barChart(perWeek, { target: a.sessionsPerWeek })}
-      <p class="small muted" style="margin:6px 0 0">Beschriftung = Kalenderwoche. Regelmäßigkeit zählt mehr als einzelne harte Einheiten.</p></div>
+      <p class="small muted" style="margin:6px 0 0">Beschriftung = Kalenderwoche. Regelmäßigkeit zählt mehr als einzelne harte Einheiten.${quickCount ? ` Dazu ${quickCount} Quick ${quickCount === 1 ? 'Session' : 'Sessions'} (nicht im Diagramm).` : ''}</p></div>
 
     <div class="section-title">Athletik-Tests</div>
     <p class="small muted">Alle 4–6 Wochen wiederholen, am besten ausgeruht. Richtwerte sind grobe Orientierung für Ausdauersportler, keine Norm.</p>

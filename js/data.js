@@ -209,6 +209,15 @@ export const EXERCISES = [
   { id: 'child_pose', name: 'Kindhaltung (Rücken & Latissimus)', pattern: 'mob_stretch', cat: 'mobility', eq: 'koerper', level: 1, type: 'time', focus: ['schwimmen', 'rad'],
     cue: 'Aus dem Fersensitz Oberkörper nach vorn ablegen, Arme weit nach vorn strecken. Gesäß Richtung Fersen sinken lassen, ruhig in den Rücken atmen.',
     why: 'Dehnt Latissimus und Rückenstrecker – entspannt nach Schwimmen und langen Radeinheiten.' },
+  { id: 'quad_stretch', name: 'Oberschenkel vorn dehnen im Stand', pattern: 'mob_stretch', cat: 'mobility', eq: 'koerper', level: 1, type: 'time', perSide: true, focus: ['lauf', 'rad'],
+    cue: 'Aufrecht stehen, mit einer Hand an der Wand abstützen. Fußgelenk greifen und die Ferse Richtung Gesäß ziehen. Knie zeigt nach unten, Bauch fest, Becken leicht nach vorn schieben.',
+    why: 'Lockert die vordere Oberschenkelmuskulatur nach Laufen und Radfahren – entlastet Knie und Hüftbeuger.' },
+  { id: 'chest_stretch', name: 'Brustdehnung an der Wand', pattern: 'mob_stretch', cat: 'mobility', eq: 'koerper', level: 1, type: 'time', perSide: true, focus: ['schwimmen', 'rad'],
+    cue: 'Hand und Unterarm hinter dir auf Schulterhöhe an Wand oder Türrahmen legen. Mit einem kleinen Schritt nach vorn den Oberkörper langsam von der Wand wegdrehen, bis es in Brust und vorderer Schulter zieht.',
+    why: 'Öffnet die Brust nach dem Kraulen und gegen die runde Haltung auf dem Rad.' },
+  { id: 'side_stretch', name: 'Seitdehnung im Stand (Latissimus)', pattern: 'mob_stretch', cat: 'mobility', eq: 'koerper', level: 1, type: 'time', perSide: true, focus: ['schwimmen'],
+    cue: 'Hüftbreit stehen, beide Arme über den Kopf, eine Hand fasst das andere Handgelenk. Oberkörper zur Seite neigen und mit dem Arm lang nach oben ziehen. Nicht nach vorn kippen, ruhig in die Flanke atmen.',
+    why: 'Dehnt Latissimus und Flanke – die Hauptzugmuskeln beim Schwimmen.' },
 ];
 
 export const byId = Object.fromEntries(EXERCISES.map((e) => [e.id, e]));
@@ -233,12 +242,12 @@ const TARGETS = {
   knie: ['step_up', 'split_squat', 'bulgarian', 'pistol_box', 'goblet', 'monster_walk', 'clamshell', 'sl_rdl'],
   huefte: ['clamshell', 'monster_walk', 'side_leg', 'sl_rdl', 'step_up', 'glute_bridge', 'hip_thrust', 'side_plank', 'bulgarian'],
   ruecken: ['glute_bridge', 'hip_thrust', 'rdl', 'bird_dog', 'dead_bug', 'side_plank', 'pallof', 'suitcase', 'hip_flexor', 'cat_cow', 'child_pose'],
-  schulter: ['external_rot', 'pull_apart', 'ytw', 'band_dislocate', 'row_kh', 'band_pulldown', 'band_row', 'inverted_row', 'pushup'],
-  nacken: ['pull_apart', 'ytw', 'open_book', 'row_kh', 'band_row', 'inverted_row', 'wgs', 'cat_cow'],
+  schulter: ['external_rot', 'pull_apart', 'ytw', 'band_dislocate', 'row_kh', 'band_pulldown', 'band_row', 'inverted_row', 'pushup', 'chest_stretch', 'side_stretch'],
+  nacken: ['pull_apart', 'ytw', 'open_book', 'row_kh', 'band_row', 'inverted_row', 'wgs', 'cat_cow', 'chest_stretch'],
   rumpf: ['plank', 'dead_bug', 'hollow', 'side_plank', 'suitcase', 'bird_dog', 'pallof'],
   beinbeuger: ['rdl', 'sl_rdl', 'trapbar', 'glute_bridge', 'hip_thrust', 'wgs', 'ham_stretch', 'leg_swing'],
   leiste: ['copenhagen', 'goblet', 'wgs', 'monster_walk', 'deep_squat'],
-  beweglichkeit: ['hip_flexor', 'pigeon', 'wgs', 'open_book', 'ankle_mob', 'deep_squat', 'leg_swing', 'ham_stretch'],
+  beweglichkeit: ['hip_flexor', 'pigeon', 'wgs', 'open_book', 'ankle_mob', 'deep_squat', 'leg_swing', 'ham_stretch', 'quad_stretch'],
   balance: ['sl_rdl', 'pistol_box', 'step_up', 'sl_hop', 'pogo', 'calf_sl'],
 };
 for (const e of EXERCISES) e.targets = Object.keys(TARGETS).filter((k) => TARGETS[k].includes(e.id));

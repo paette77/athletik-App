@@ -160,6 +160,13 @@ main { max-width: 760px; margin: 0 auto; padding: 16px 16px calc(96px + var(--sa
   font-weight: 800; background: var(--surface-2); color: var(--accent); flex: none;
 }
 .session.done .session-letter { background: var(--ok); color: #fff; }
+
+/* Quick Session */
+.quick-card { display: flex; align-items: center; gap: 12px; text-decoration: none; color: inherit; }
+.quick-card:hover, .quick-card:focus-visible { border-color: var(--accent); }
+.quick-icon { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: var(--surface-2); font-size: 1.2rem; flex: none; }
+.quick-card > span:nth-child(2) { flex: 1; min-width: 0; }
+.quick-go { font-size: 1.6rem; color: var(--accent); line-height: 1; }
 .setup { margin: 0 0 8px; border-bottom: 1px solid var(--line); padding-bottom: 8px; }
 .setup summary { list-style: none; display: flex; justify-content: space-between; align-items: center; gap: 8px; cursor: pointer; padding: 4px 0; }
 .setup summary::-webkit-details-marker { display: none; }

@@ -244,6 +244,18 @@ export const ANIMS = {
     { hip: [84, 118], t: 80, h: -10, kn1: [112, 142], n1: [74, 146], f1: -90, w1: [174, 144] },
     { hip: [76, 128], t: 84, h: -14, kn1: [112, 142], n1: [74, 146], f1: -90, w1: [172, 144] },
   ] },
+  quad_stretch: { dur: 3600, props: [{ wall: 160 }], keys: [
+    { hip: [106, 68], n2: [108, 146], f2: 90, l1: -8, k1: -175, f1: -140, w1: [97, 71], w2: [154, 42] },
+    { hip: [109, 68], n2: [108, 146], f2: 90, l1: -16, k1: -178, f1: -145, w1: [96, 70], w2: [154, 42] },
+  ] },
+  chest_stretch: { dur: 3600, props: [{ wall: 40 }], keys: [
+    { hip: [92, 69], n1: [116, 146], f1: 90, n2: [84, 146], f2: 90, w1: [44, 28], a2: 0, e2: 10 },
+    { hip: [96, 70], n1: [118, 146], f1: 90, n2: [86, 146], f2: 90, w1: [47, 28], a2: 0, e2: 10 },
+  ] },
+  side_stretch: { view: 'front', dur: 3600, keys: [
+    { hip: [110, 68], n1: [100, 146], n2: [120, 146], w1: [104, -24], w2: [116, -24] },
+    { hip: [106, 68], t: 162, n1: [100, 146], n2: [120, 146], w1: [136, -14], w2: [142, -8] },
+  ] },
   band_row: { props: [{ band: ['wr1', [204, 40]] }, { w: 'wr1', r: 4 }], keys: [
     { hip: [102, 72], t: 172, n1: [116, 146], n2: [94, 146], a1: 80, e1: 86 },
     { hip: [102, 72], t: 176, n1: [116, 146], n2: [94, 146], a1: -40, e1: 84 },
@@ -307,4 +319,7 @@ export const MUSCLES = {
   calf_stretch: { stretch: true, work: ['calf1'] },
   child_pose: { stretch: true, work: ['back', 'lowback'] },
   band_row: { work: ['back', 'bic'] },
+  quad_stretch: { stretch: true, work: ['quad1', 'hipflex1'] },
+  chest_stretch: { stretch: true, work: ['chest', 'delt1'] },
+  side_stretch: { stretch: true, work: ['back'], backView: true },
 };

@@ -152,8 +152,10 @@ export function alternatives(exId, athlete, equipment = athlete.equipment, exclu
 // Austauschmöglichkeiten für einen Platz in der Einheit. Beim Schwachstellen-Platz zählt
 // die Schwachstelle statt des Bewegungsmusters.
 export function slotAlternatives(item, athlete, equipment, exclude = []) {
-  if (!item.weakKey) return alternatives(item.exId, athlete, equipment, exclude);
   const eq = eqSet(equipment);
+  // Quick Session: jede Mobility-/Dehnübung ist eine mögliche Alternative
+  if (item.anyMob) return EXERCISES.filter((e) => e.cat === 'mobility' && e.id !== item.exId && !exclude.includes(e.id) && eq.has(e.eq));
+  if (!item.weakKey) return alternatives(item.exId, athlete, equipment, exclude);
   return EXERCISES.filter((e) => e.targets.includes(item.weakKey) && e.id !== item.exId && !exclude.includes(e.id)
     && eq.has(e.eq) && e.level <= athlete.level + 1);
 }
@@ -267,13 +269,111 @@ export function buildWeek(athlete, today = new Date()) {
   return { phase: ph, week: isoWeek(today), sessions };
 }
 
+function itemSeconds(it) {
+  const ex = byId[it.exId];
+  const sides = ex.perSide ? 2 : 1;
+  const work = it.time ? it.time * sides : it.reps * 3.5 * sides;
+  return it.sets * (work + it.rest) + 30;
+}
+
 export function estimateMinutes(session) {
+  // Quick Session: ohne Einlaufen, auf die Minute genau
+  if (session.quick) return Math.max(1, Math.round(session.items.reduce((s, it) => s + itemSeconds(it), 0) / 60));
   let sec = 180; // lockeres Einlaufen/-radeln, die Mobility-Übungen zählen extra
-  for (const it of session.items) {
-    const ex = byId[it.exId];
-    const sides = ex.perSide ? 2 : 1;
-    const work = it.time ? it.time * sides : it.reps * 3.5 * sides;
-    sec += it.sets * (work + it.rest) + 30;
-  }
+  for (const it of session.items) sec += itemSeconds(it);
   return Math.round(sec / 60 / 5) * 5;
+}
+
+// ---------------------------------------------------------------- Quick Session
+// Kurze Einheit für zwischendurch oder direkt nach dem Ausdauertraining.
+export const QUICK_TYPES = {
+  dehnen: { label: 'Dehnen', title: 'Dehnen',
+    tip: 'Langsam in die Dehnung gehen, bis es leicht zieht – nicht wippen, ruhig weiteratmen.' },
+  mobility: { label: 'Mobility', title: 'Mobility',
+    tip: 'Fließende, kontrollierte Bewegungen. Die Bewegung darf mit jeder Wiederholung etwas größer werden.' },
+  kraft: { label: 'Kraft', title: 'Kraft kurz',
+    tip: 'Kurz und sauber statt lang und müde: Technik geht vor Gewicht, 2–3 Wiederholungen Reserve.' },
+  rumpf: { label: 'Rumpf', title: 'Rumpf & Hüfte',
+    tip: 'Bauch fest, Rücken neutral. Lieber kürzer halten als mit durchhängender Hüfte.' },
+};
+export const QUICK_WHEN = { lauf: 'Nach Laufen', rad: 'Nach Rad', schwimmen: 'Nach Schwimmen', frei: 'Einfach so' };
+export const QUICK_MINUTES = [5, 10, 15, 20];
+
+// Bewegungsmuster für Kraft/Rumpf je Anlass, der Reihe nach (wird bei Bedarf wiederholt)
+const QUICK_PATTERNS = {
+  kraft: {
+    lauf: ['calf', 'hip', 'single_leg', 'core_lat', 'hinge', 'core_anti_ext'],
+    rad: ['hinge', 'hip', 'core_anti_ext', 'single_leg', 'pull', 'core_lat'],
+    schwimmen: ['shoulder', 'pull', 'core_rot', 'push', 'core_anti_ext', 'shoulder'],
+    frei: ['squat', 'pull', 'single_leg', 'core_anti_ext', 'hinge', 'push', 'calf'],
+  },
+  rumpf: {
+    lauf: ['core_lat', 'hip', 'core_anti_ext', 'core_rot', 'hip', 'core_lat'],
+    rad: ['core_anti_ext', 'hip', 'core_lat', 'core_rot', 'core_anti_ext', 'hip'],
+    schwimmen: ['core_rot', 'core_anti_ext', 'core_lat', 'shoulder', 'core_rot', 'core_anti_ext'],
+    frei: ['core_anti_ext', 'core_lat', 'core_rot', 'hip', 'core_anti_ext', 'core_lat'],
+  },
+};
+
+// Pseudozufall pro Übung, damit „Andere Übungen“ neu mischt, die Auswahl aber stabil bleibt
+function jitter(seed, id) {
+  let h = seed * 2654435761 >>> 0;
+  for (const c of id) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0;
+  return (h % 1000) / 1000;
+}
+
+export function quickDose(ex, type, phaseKey, athlete) {
+  if (ex.cat === 'mobility') {
+    const d = { sets: 1, rest: 10, reps: null, time: null };
+    if (ex.type === 'time') d.time = type === 'dehnen' && ex.pattern === 'mob_stretch' ? 45 : 40; else d.reps = 8;
+    return d;
+  }
+  // Kraft/Rumpf: Dosierung der aktuellen Phase, aber höchstens 2 Sätze und kurze Pausen
+  const p = prescribe(ex, phaseKey, athlete);
+  return { ...p, sets: Math.min(p.sets, 2), rest: Math.min(p.rest, ex.cat === 'kraft' ? 60 : 30) };
+}
+
+export function buildQuick(athlete, { type = 'dehnen', when = 'frei', minutes = 10, seed = 0 } = {}, today = new Date()) {
+  const phaseKey = phaseFor(athlete, today).key;
+  const eq = availableEq(athlete);
+  const weak = weakSpots(athlete).map((w) => w.key);
+  const target = minutes * 60;
+  const items = [];
+  const used = new Set();
+  const total = () => items.reduce((s, it) => s + itemSeconds(it), 0);
+  const make = (ex, part) => ({ slot: `q${items.length}`, part, anyMob: ex.cat === 'mobility', exId: ex.id, ...quickDose(ex, type, phaseKey, athlete) });
+  const push = (it) => { used.add(it.exId); items.push(it); };
+  const add = (ex, part) => push(make(ex, part));
+  // Passt zum Anlass (Disziplin) und zu den Schwachstellen? Dazu etwas Zufall für Abwechslung.
+  const score = (e) => (when !== 'frei' && e.focus.includes(when) ? 3 : 0) + (weakMatches(e, weak).length ? 2 : 0)
+    + (when === 'frei' && e.focus.includes(athlete.weakness) ? 1 : 0) + jitter(seed, e.id) * 2.5;
+  const ranked = (filter) => EXERCISES.filter((e) => filter(e) && eq.has(e.eq) && !used.has(e.id)).sort((a, b) => score(b) - score(a));
+
+  if (type === 'dehnen' || type === 'mobility') {
+    const main = type === 'dehnen' ? 'mob_stretch' : 'mob_dyn';
+    const pool = [...ranked((e) => e.pattern === main), ...ranked((e) => e.cat === 'mobility' && e.pattern !== main)];
+    for (const ex of pool) { if (total() >= target - 45) break; add(ex, type === 'dehnen' ? 'cool' : 'warm'); }
+    // Reicht die Auswahl nicht, gibt es eine zweite Runde
+    for (let r = 2; total() < target - 45 && r <= 3; r++) items.forEach((it) => { it.sets = r; });
+  } else {
+    // Ohne vorheriges Ausdauertraining erst kurz mobilisieren
+    if (when === 'frei' && minutes >= 10) { const w = ranked((e) => e.pattern === 'mob_dyn')[0]; if (w) add(w, 'warm'); }
+    const patterns = QUICK_PATTERNS[type][when];
+    const lvl = (e) => e.level <= athlete.level;
+    const budget = target - (minutes >= 15 ? 120 : 0); // Platz für die Dehnung am Schluss
+    for (let k = 0; total() < budget - 60 && k < patterns.length * 2; k++) {
+      const pattern = patterns[k % patterns.length];
+      const ex = ranked((e) => e.pattern === pattern && lvl(e))[0] || ranked((e) => e.pattern === pattern)[0];
+      if (!ex) continue;
+      const it = make(ex, 'main');
+      if (minutes <= 5) it.sets = 1; // 5 Minuten: lieber mehr Übungen mit je einem Satz
+      // Nur nehmen, was noch in die Zeit passt (die erste Kraftübung immer)
+      if (items.some((x) => x.part === 'main') && total() + itemSeconds(it) > budget + 45) continue;
+      push(it);
+    }
+    // Zum Schluss eine Dehnung, wenn die Zeit reicht
+    if (minutes >= 15) { const c = ranked((e) => e.pattern === 'mob_stretch')[0]; if (c) add(c, 'cool'); }
+  }
+  const t = QUICK_TYPES[type];
+  return { quick: { type, when, minutes, seed }, key: 'Q', title: `Quick · ${t.title}`, phaseKey, items, equipment: athlete.equipment || [] };
 }
