@@ -20,7 +20,10 @@
   --d-rad: #ca8a04;
   --d-lauf: #dc2626;
   --weak: #c2410c;
-  --fig: #134e4a;
+  --body: #a9c4c0;
+  --body-line: #1f3a37;
+  --mus: #e4572e;
+  --mus-st: #2f80ed;
   --prop: #7b8a87;
   --radius: 14px;
   --shadow: 0 1px 2px rgb(0 0 0 / .05), 0 4px 14px rgb(0 0 0 / .05);
@@ -42,7 +45,10 @@
     --danger: #f87171;
     --ok: #4ade80;
     --weak: #fb923c;
-    --fig: #5eead4;
+    --body: #7fa8a2;
+    --body-line: #0a1412;
+    --mus: #ff7a52;
+    --mus-st: #5aa2ff;
     --prop: #7d8f8b;
     --shadow: none;
     color-scheme: dark;
@@ -243,10 +249,19 @@ textarea { min-height: 70px; resize: vertical; }
 .anim-box { margin: 0 0 12px; }
 .anim-box svg { display: block; width: 100%; max-width: 320px; height: auto; margin: 0 auto;
   background: var(--surface-2); border-radius: 12px; }
-.anim-box .fig { stroke: var(--fig); stroke-linecap: round; stroke-linejoin: round; fill: none; }
-.anim-box .fig-far { stroke: var(--fig); opacity: .38; stroke-linecap: round; fill: none; }
-.anim-box .head { fill: var(--fig); }
+/* Muskelfigur: Umriss-Schicht (dunkel, etwas größer) unter der Füll-Schicht */
+.anim-box .body-line > * { fill: var(--body-line); stroke: var(--body-line); stroke-width: 2.6; stroke-linejoin: round; }
+/* dünne Kontur in Füllfarbe schließt Haarlinien zwischen den Hälften */
+.anim-box .body { fill: var(--body); stroke: var(--body); stroke-width: .7; }
+.anim-box .mus { fill: var(--mus); stroke: var(--mus); stroke-width: .7; }
+.anim-box .mus-st { fill: var(--mus-st); stroke: var(--mus-st); stroke-width: .7; }
+.anim-box .fig-far { opacity: .5; }
 .anim-box .prop { fill: var(--prop); stroke: none; }
+.anim-box .weight { stroke: var(--body-line); stroke-width: 1.5; }
+.anim-legend { display: flex; align-items: baseline; justify-content: center; gap: 6px; margin: 6px 0 0; color: var(--muted); }
+.anim-legend .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; align-self: center; }
+.anim-legend .dot.mus { background: var(--mus); }
+.anim-legend .dot.mus-st { background: var(--mus-st); }
 .anim-box .prop-line { stroke: var(--prop); stroke-width: 3; stroke-linecap: round; fill: none; }
 .anim-box .band { stroke: var(--warn); stroke-width: 2.5; stroke-linecap: round; fill: none; }
 .anim-box .floor { stroke: var(--line); stroke-width: 3; }

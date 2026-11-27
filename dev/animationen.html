@@ -35,7 +35,7 @@
         const frames = cell.querySelector('.frames');
         for (let i = 0; i < (live ? 1 : n); i++) {
           const b = document.createElement('div'); b.className = 'anim-box'; frames.append(b);
-          mountAnim(b, e.id, live ? {} : { key: i });
+          mountAnim(b, e.id, live ? {} : { key: i, legend: i === 0 });
         }
         grid.append(cell);
       }

@@ -1,7 +1,8 @@
-// Mini-Animations-Engine: Strichfigur mit Gelenken, Keyframes, 2-Gelenk-IK.
+// Mini-Animations-Engine: Muskelfigur mit Gelenken, Keyframes, 2-Gelenk-IK.
 // Koordinaten: SVG viewBox 0 -35 220 195, Boden bei y = 150, Figur blickt nach rechts.
 // Winkel: 0 = nach unten, 90 = nach vorn (rechts), 180 = nach oben, 270 = nach hinten (links).
-import { ANIMS } from './anims.js';
+// Jedes Körperteil besteht aus zwei Hälften (vorn/hinten), damit einzelne Muskeln farbig markiert werden können.
+import { ANIMS, MUSCLES } from './anims.js';
 
 const LEN = { torso: 46, neck: 13, head: 9, ua: 26, fa: 24, th: 40, sh: 38, ft: 12 };
 const NS = 'http://www.w3.org/2000/svg';
@@ -11,6 +12,43 @@ const add = (p, d, l) => [p[0] + d[0] * l, p[1] + d[1] * l];
 
 const SIDE = { hip: [110, 68], t: 180, h: 0, a1: 10, e1: 10, l1: 0, k1: 0, f1: 90, dx: 0, dy: 0, b1: -1, b2: -1, c1: 1, c2: 1 };
 const FRONT = { ...SIDE, a1: -6, e1: -6, f1: -100, b1: 1, b2: -1, c1: 1, c2: -1 };
+
+// Muskelnamen für die Legende
+export const MUSCLE_NAMES = {
+  quad: 'Oberschenkel vorn', ham: 'Oberschenkel hinten', glute: 'Gesäß', gmed: 'Hüfte seitlich', add: 'Adduktoren',
+  calf: 'Wade', abs: 'Bauch & Rumpf', lowback: 'unterer Rücken', chest: 'Brust', back: 'Rücken', delt: 'Schulter',
+  bic: 'Bizeps', tri: 'Trizeps', fore: 'Unterarm & Griff', hipflex: 'Hüftbeuger',
+};
+
+// Breitenprofile: [Position 0..1 entlang des Knochens, Breite vorn, Breite hinten]
+const PROF = {
+  pelvis: [[0, 4.5, 6], [0.35, 6.5, 10], [0.75, 7, 9.2], [1, 7, 8.2]],
+  torsoLow: [[0, 7, 8.2], [0.5, 7.2, 7.6], [1, 8, 8]],
+  torsoUp: [[0, 8, 8], [0.45, 11.5, 9.5], [0.8, 11, 9.5], [1, 7, 7.5]],
+  torsoLowF: [[0, 11, 11], [0.5, 9.5, 9.5], [1, 10.5, 10.5]],
+  torsoUpF: [[0, 10.5, 10.5], [0.55, 13.5, 13.5], [0.9, 14.5, 14.5], [1, 10.5, 10.5]],
+  neck: [[0, 3.8, 3.8], [1, 3.5, 3.5]],
+  thigh: [[0, 7.2, 7.2], [0.25, 8.2, 7.2], [0.6, 7, 6.2], [1, 4.8, 4.8]],
+  shin: [[0, 4.4, 4.6], [0.3, 3.8, 6.4], [0.62, 3.1, 4.2], [1, 2.6, 2.6]],
+  uarm: [[0, 5, 5.2], [0.25, 5.4, 5], [0.55, 5.2, 4.8], [1, 3.3, 3.3]],
+  farm: [[0, 3.6, 3.6], [0.3, 4.2, 3.7], [1, 2.4, 2.4]],
+  foot: [[0, 2.9, 2.9], [0.6, 2.5, 2.4], [1, 1.6, 1.6]],
+};
+// Welche Muskeln liegen auf welcher Hälfte (Seitenansicht). In der Frontansicht färbt ein Muskel beide Hälften.
+const REGION = {
+  pelvis: { f: ['hipflex'], b: ['glute', 'gmed'] },
+  torsoLow: { f: ['abs'], b: ['lowback'] },
+  torsoUp: { f: ['abs', 'chest'], b: ['back'] },
+  torsoLowF: { f: ['abs'], b: ['abs'] },
+  torsoUpF: { f: ['chest'], b: ['chest'] },
+  // Frontansicht von hinten/oben (z. B. Bauchlage): Rücken statt Brust sichtbar
+  torsoLowB: { f: ['lowback', 'glute'], b: ['lowback', 'glute'] },
+  torsoUpB: { f: ['back'], b: ['back'] },
+  thigh: { f: ['quad', 'hipflex'], b: ['ham'] },
+  shin: { f: [], b: ['calf'] },
+  uarm: { f: ['bic'], b: ['tri'] },
+  farm: { f: ['fore'], b: ['fore'] },
+};
 
 function ik(root, target, a, b, s) {
   const dx = target[0] - root[0], dy = target[1] - root[1];
@@ -52,6 +90,9 @@ function solve(k, view) {
   const J = { hip: k.hip };
   const td = dir(k.t);
   J.neck = add(J.hip, td, LEN.torso);
+  J.mid = add(J.hip, td, LEN.torso * 0.5);
+  J.pel = add(J.hip, td, 11);
+  J.pb = add(J.hip, td, -5);
   J.head = add(J.neck, dir(k.t + k.h), LEN.neck);
   if (view === 'front') {
     const p = [td[1], -td[0]];
@@ -68,7 +109,9 @@ function solve(k, view) {
     if (k['kn' + i] && k['n' + i]) { J['kn' + i] = k['kn' + i]; J['an' + i] = k['n' + i]; }
     else if (k['n' + i]) [J['kn' + i], J['an' + i]] = ik(J['hp' + i], k['n' + i], LEN.th, LEN.sh, k['b' + i]);
     else { J['kn' + i] = add(J['hp' + i], dir(k['l' + i]), LEN.th); J['an' + i] = add(J['kn' + i], dir(k['k' + i]), LEN.sh); }
-    J['to' + i] = add(J['an' + i], dir(k['f' + i]), LEN.ft);
+    const fd = dir(k['f' + i]);
+    J['to' + i] = add(J['an' + i], fd, LEN.ft);
+    J['he' + i] = add(J['an' + i], fd, -3.5);
   }
   if (k.dx || k.dy) for (const n in J) J[n] = [J[n][0] + k.dx, J[n][1] + k.dy];
   return J;
@@ -85,16 +128,50 @@ const setLine = (l, p, q) => {
   l.setAttribute('x2', q[0].toFixed(1)); l.setAttribute('y2', q[1].toFixed(1));
 };
 const ease = (f) => f * f * (3 - 2 * f);
+const f1 = (n) => n.toFixed(1);
+
+// Glatte Kurve durch Punkte (Catmull-Rom → kubische Bézier)
+function smooth(pts) {
+  let d = '';
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(pts.length - 1, i + 2)];
+    const c1 = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6];
+    const c2 = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
+    d += ` C${f1(c1[0])} ${f1(c1[1])} ${f1(c2[0])} ${f1(c2[1])} ${f1(p2[0])} ${f1(p2[1])}`;
+  }
+  return d;
+}
+
+// Eine Hälfte eines Körperteils: von der Mittellinie A→B zur Außenkante auf der Seite "side" (+1 vorn, −1 hinten)
+function halfPath(A, B, prof, side, s) {
+  const dx = B[0] - A[0], dy = B[1] - A[1];
+  const L = Math.hypot(dx, dy) || 0.001;
+  const d = [dx / L, dy / L];
+  const n = [s * -d[1] * side, s * d[0] * side];
+  const col = side > 0 ? 1 : 2;
+  const pts = prof.map((p) => [A[0] + d[0] * L * p[0] + n[0] * p[col], A[1] + d[1] * L * p[0] + n[1] * p[col]]);
+  return `M${f1(A[0])} ${f1(A[1])} L${f1(pts[0][0])} ${f1(pts[0][1])}${smooth(pts)} L${f1(B[0])} ${f1(B[1])} Z`;
+}
 
 export function hasAnim(exId) { return !!ANIMS[exId]; }
 
-// opts.key: nur diesen Keyframe statisch zeigen (für die Prüfseite dev/animationen.html)
+// Muskel-Angabe "quad" gilt für beide Seiten, "quad1"/"quad2" nur für das nahe/ferne Bein bzw. den Arm
+function parseMuscles(list = []) {
+  return list.map((m) => { const side = /[12]$/.test(m) ? Number(m.at(-1)) : 0; return { key: side ? m.slice(0, -1) : m, side }; });
+}
+
+// opts.key: nur diesen Keyframe statisch zeigen (Prüfseite dev/animationen.html); opts.legend = false: ohne Legende
 export function mountAnim(box, exId, opts = {}) {
   const def = ANIMS[exId];
   box.replaceChildren();
   if (!def) return;
   const view = def.view || 'side';
+  const front = view === 'front';
   const keys = def.keys.map((k) => normalize(k, view));
+  const mus = MUSCLES[exId] || { work: [] };
+  const stretch = !!mus.stretch;
+  const active = parseMuscles(mus.work);
+  const hit = (keysHere, limb) => active.some((m) => keysHere.includes(m.key) && (!m.side || !limb || m.side === limb));
   const svg = el('svg', { viewBox: '0 -35 220 195', role: 'img', 'aria-label': 'Animierte Übungsausführung' });
 
   // statische Requisiten (hinter der Figur)
@@ -115,27 +192,106 @@ export function mountAnim(box, exId, opts = {}) {
     if (p.cable) dyn.push({ pts: p.cable, node: el('line', { class: 'prop-line', 'stroke-width': 1.5 }, svg) });
   }
 
-  const far = el('g', { class: view === 'front' ? 'fig' : 'fig-far', 'stroke-width': 7 }, svg);
-  const near = el('g', { class: 'fig', 'stroke-width': 7 }, svg);
-  const segs = [];
-  const seg = (g, a, b, w) => segs.push({ a, b, node: el('line', w ? { 'stroke-width': w } : {}, g) });
-  seg(far, 'sh2', 'el2'); seg(far, 'el2', 'wr2');
-  seg(far, 'hp2', 'kn2'); seg(far, 'kn2', 'an2'); seg(far, 'an2', 'to2', 5);
-  seg(near, 'hip', 'neck', 10);
-  if (view === 'front') { seg(near, 'sh1', 'sh2', 7); seg(near, 'hp1', 'hp2', 7); }
-  seg(near, 'hp1', 'kn1'); seg(near, 'kn1', 'an1'); seg(near, 'an1', 'to1', 5);
-  seg(near, 'sh1', 'el1'); seg(near, 'el1', 'wr1');
-  const head = el('circle', { class: 'head', r: LEN.head }, svg);
+  // Ebenen: jede hat eine Umriss- und eine Füllschicht, so entsteht eine saubere Silhouette ohne innere Nähte
+  const layer = (cls) => {
+    const g = el('g', { class: cls }, svg);
+    return { line: el('g', { class: 'body-line' }, g), fill: el('g', {}, g) };
+  };
+  const shapes = [];
+  const markCls = stretch ? 'mus-st' : 'mus';
+  const part = (L, a, b, prof, region, s, limb) => {
+    for (const side of [1, -1]) {
+      const r = REGION[region];
+      let keysHere = region ? [...(r[front ? 'f' : side > 0 ? 'f' : 'b'] || []), ...(front ? r.b : []), ...(r.both || [])] : [];
+      // Frontansicht Oberschenkel: Außenseite = Hüfte seitlich, Innenseite = Adduktoren (Bein 1 links, Bein 2 rechts)
+      if (front && region === 'thigh') {
+        const outer = (limb === 1 && side < 0) || (limb === 2 && side > 0);
+        keysHere = keysHere.filter((k) => k !== 'add').concat(outer ? ['gmed'] : ['add']);
+      }
+      const cls = keysHere.length && hit(keysHere, limb) ? markCls : 'body';
+      shapes.push({ kind: 'half', a, b, prof, side, s, nodes: [el('path', {}, L.line), el('path', { class: cls }, L.fill)] });
+    }
+  };
+  const joint = (L, at, r, keysHere = [], limb = 0) => {
+    const cls = keysHere.length && hit(keysHere, limb) ? markCls : 'body';
+    shapes.push({ kind: 'dot', at, nodes: [el('circle', { r: r + 1.3 }, L.line), el('circle', { r, class: cls }, L.fill)] });
+  };
+  const leg = (L, i) => {
+    part(L, 'hp' + i, 'kn' + i, PROF.thigh, 'thigh', -1, i);
+    joint(L, 'kn' + i, 4.4);
+    part(L, 'kn' + i, 'an' + i, PROF.shin, 'shin', -1, i);
+    joint(L, 'an' + i, 2.6);
+    part(L, 'he' + i, 'to' + i, PROF.foot, null, -1, i);
+  };
+  const arm = (L, i) => {
+    part(L, 'sh' + i, 'el' + i, PROF.uarm, 'uarm', -1, i);
+    joint(L, 'el' + i, 3.2);
+    part(L, 'el' + i, 'wr' + i, PROF.farm, 'farm', -1, i);
+    joint(L, 'wr' + i, 3, ['fore'], i);
+    joint(L, 'sh' + i, front ? 5.2 : 5.6, ['delt'], i);
+  };
+
+  if (front) {
+    const legs = layer('fig-body');
+    leg(legs, 1); leg(legs, 2);
+    const torso = layer('fig-body');
+    const fromBack = !!mus.backView;
+    part(torso, 'hip', 'mid', PROF.torsoLowF, fromBack ? 'torsoLowB' : 'torsoLowF', 1);
+    part(torso, 'mid', 'neck', PROF.torsoUpF, fromBack ? 'torsoUpB' : 'torsoUpF', 1);
+    part(torso, 'neck', 'head', PROF.neck, null, 1);
+    const arms = layer('fig-body');
+    arm(arms, 1); arm(arms, 2);
+  } else {
+    const far = layer('fig-body fig-far');
+    arm(far, 2); leg(far, 2);
+    const torso = layer('fig-body');
+    part(torso, 'pb', 'pel', PROF.pelvis, 'pelvis', 1);
+    part(torso, 'pel', 'mid', PROF.torsoLow, 'torsoLow', 1);
+    part(torso, 'mid', 'neck', PROF.torsoUp, 'torsoUp', 1);
+    part(torso, 'neck', 'head', PROF.neck, null, 1);
+    leg(layer('fig-body'), 1);
+    arm(layer('fig-body'), 1);
+  }
+  const headG = layer('fig-body');
+  const head = el('circle', { r: LEN.head, class: 'body' }, headG.fill);
+  const headLine = el('circle', { r: LEN.head + 1.3 }, headG.line);
+  const nose = front ? null : el('path', { class: 'body' }, headG.fill);
 
   // Gewichte an Gelenken (vor der Figur)
-  const weights = (def.props || []).filter((p) => p.w).map((p) => ({ at: p.w, node: el('circle', { class: 'prop', r: p.r || 6 }, svg) }));
+  const weights = (def.props || []).filter((p) => p.w).map((p) => ({ at: p.w, node: el('circle', { class: 'prop weight', r: p.r || 6 }, svg) }));
   box.appendChild(svg);
+
+  // Legende: welche Muskeln arbeiten bzw. werden gedehnt
+  if (opts.legend !== false && active.length) {
+    const names = [...new Set(active.map((m) => MUSCLE_NAMES[m.key]).filter(Boolean))];
+    const cap = document.createElement('p');
+    cap.className = 'anim-legend small';
+    cap.innerHTML = `<span class="dot ${markCls}"></span>${stretch ? 'Dehnt' : 'Arbeitet'}: ${names.join(', ')}`;
+    box.appendChild(cap);
+  }
 
   const pt = (J, v) => (typeof v === 'string' ? J[v] : v);
   const draw = (J) => {
-    for (const s of segs) setLine(s.node, J[s.a], J[s.b]);
-    head.setAttribute('cx', J.head[0].toFixed(1)); head.setAttribute('cy', J.head[1].toFixed(1));
-    for (const w of weights) { w.node.setAttribute('cx', J[w.at][0].toFixed(1)); w.node.setAttribute('cy', J[w.at][1].toFixed(1)); }
+    for (const s of shapes) {
+      if (s.kind === 'half') {
+        const d = halfPath(J[s.a], J[s.b], s.prof, s.side, s.s);
+        for (const n of s.nodes) n.setAttribute('d', d);
+      } else {
+        for (const n of s.nodes) { n.setAttribute('cx', f1(J[s.at][0])); n.setAttribute('cy', f1(J[s.at][1])); }
+      }
+    }
+    for (const c of [head, headLine]) { c.setAttribute('cx', f1(J.head[0])); c.setAttribute('cy', f1(J.head[1])); }
+    if (nose) {
+      // kleine Nase zeigt die Blickrichtung
+      const up = [J.head[0] - J.neck[0], J.head[1] - J.neck[1]];
+      const l = Math.hypot(...up) || 1;
+      const u = [up[0] / l, up[1] / l], fw = [-u[1], u[0]];
+      const tip = [J.head[0] + fw[0] * 11.5 - u[0] * 1, J.head[1] + fw[1] * 11.5 - u[1] * 1];
+      const a = [J.head[0] + fw[0] * 7 + u[0] * 3, J.head[1] + fw[1] * 7 + u[1] * 3];
+      const b = [J.head[0] + fw[0] * 7 - u[0] * 4, J.head[1] + fw[1] * 7 - u[1] * 4];
+      nose.setAttribute('d', `M${f1(a[0])} ${f1(a[1])} L${f1(tip[0])} ${f1(tip[1])} L${f1(b[0])} ${f1(b[1])} Z`);
+    }
+    for (const w of weights) { w.node.setAttribute('cx', f1(J[w.at][0])); w.node.setAttribute('cy', f1(J[w.at][1])); }
     for (const d of dyn) setLine(d.node, pt(J, d.pts[0]), pt(J, d.pts[1]));
   };
 
