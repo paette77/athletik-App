@@ -1,5 +1,5 @@
 ﻿// Offline-Unterstützung: erst Netz, bei Fehler aus dem Cache (so kommen Updates sofort an).
-const CACHE = 'athletik-v5';
+const CACHE = 'athletik-v6';
 const SHELL = ['./', 'index.html', 'styles.css', 'manifest.json', 'icon.svg',
   'js/app.js', 'js/data.js', 'js/plan.js', 'js/store.js', 'js/charts.js', 'js/workout.js',
   'js/anim.js', 'js/anims.js'];
@@ -13,8 +13,13 @@ self.addEventListener('activate', (e) => {
 });
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
+  // GitHub Pages erlaubt dem Browser, Dateien 10 min zwischenzuspeichern. 'no-cache' fragt
+  // trotzdem jedes Mal beim Server nach (unverändert = kurze 304-Antwort), damit Updates sofort da sind.
+  const req = e.request.mode === 'navigate'
+    ? new Request(e.request.url, { cache: 'no-cache', credentials: 'same-origin' })
+    : new Request(e.request, { cache: 'no-cache' });
   e.respondWith(
-    fetch(e.request).then((res) => {
+    fetch(req).then((res) => {
       const copy = res.clone();
       caches.open(CACHE).then((c) => c.put(e.request, copy));
       return res;
