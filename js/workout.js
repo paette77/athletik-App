@@ -1,0 +1,324 @@
+// Workout-Begleiter: führt Schritt für Schritt durch eine Einheit.
+import { byId, EQUIPMENT, WEAK_SPOTS } from './data.js';
+import { alternatives, prescribe, isoWeek, PHASES, weakSpots, weakMatches } from './plan.js';
+import { mountAnim } from './anim.js';
+import * as store from './store.js';
+
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const mmss = (sec) => { sec = Math.max(0, Math.ceil(sec)); return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`; };
+const WEIGHTED = new Set(['kh', 'gym', 'stange']);
+
+let wo = null;
+let tick = null;
+let audio = null;
+let wakeLock = null;
+const overlay = () => document.getElementById('overlay');
+
+function beep(times = 1) {
+  try {
+    audio ||= new (window.AudioContext || window.webkitAudioContext)();
+    for (let k = 0; k < times; k++) {
+      const o = audio.createOscillator(), g = audio.createGain();
+      const t = audio.currentTime + k * 0.25;
+      o.frequency.value = 880; o.connect(g); g.connect(audio.destination);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.35, t + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.18);
+      o.start(t); o.stop(t + 0.2);
+    }
+  } catch (e) { /* kein Ton verfügbar */ }
+  try { navigator.vibrate?.(times > 1 ? [150, 80, 150] : 150); } catch (e) { /* */ }
+}
+
+async function keepAwake(on) {
+  try {
+    if (on && 'wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen');
+    else if (!on && wakeLock) { await wakeLock.release(); wakeLock = null; }
+  } catch (e) { /* nicht unterstützt */ }
+}
+
+export function startWorkout(athlete, session, onDone) {
+  wo = {
+    athlete, onDone, phaseKey: session.phaseKey, key: session.key, equipment: session.equipment,
+    items: session.items.map((it) => ({ ...it })),
+    results: session.items.map((it) => ({ exId: it.exId, sets: [] })),
+    i: 0, set: 0, mode: 'work', pending: null, timer: null, showCue: false,
+    startedAt: Date.now(),
+  };
+  const ov = overlay();
+  ov.hidden = false;
+  document.body.style.overflow = 'hidden';
+  ov.onclick = onClick;
+  keepAwake(true);
+  render();
+}
+
+function close() {
+  clearInterval(tick); tick = null;
+  keepAwake(false);
+  const ov = overlay();
+  ov.hidden = true; ov.innerHTML = ''; ov.onclick = null;
+  document.body.style.overflow = '';
+  const done = wo?.onDone; wo = null;
+  done?.();
+}
+
+const cur = () => wo.items[wo.i];
+const curEx = () => byId[cur().exId];
+const totalSets = () => wo.items.reduce((s, it) => s + it.sets, 0);
+const doneSets = () => wo.results.reduce((s, r) => s + r.sets.length, 0);
+
+function nextPos() {
+  if (wo.set + 1 < cur().sets) return { i: wo.i, set: wo.set + 1 };
+  if (wo.i + 1 < wo.items.length) return { i: wo.i + 1, set: 0 };
+  return null;
+}
+
+function goTo(pos) {
+  stopTimer();
+  if (!pos) { wo.mode = 'finish'; render(); return; }
+  wo.i = pos.i; wo.set = pos.set; wo.mode = 'work'; wo.showCue = false;
+  render();
+}
+
+function recordSet(entry) {
+  wo.results[wo.i].sets.push(entry);
+  const pos = nextPos();
+  if (!pos) { goTo(null); return; }
+  wo.pending = pos;
+  wo.mode = 'rest';
+  startTimer([{ label: 'Pause', sec: cur().rest }], 'rest', () => { beep(2); goTo(wo.pending); });
+  render();
+}
+
+// ---------- Timer ----------
+function startTimer(segments, kind, onEnd) {
+  stopTimer();
+  wo.timer = { segments, seg: 0, end: Date.now() + segments[0].sec * 1000, kind, onEnd, startedAt: Date.now() };
+  tick = setInterval(updateClock, 200);
+}
+function stopTimer() { clearInterval(tick); tick = null; if (wo) wo.timer = null; }
+
+function updateClock() {
+  const t = wo?.timer; if (!t) return;
+  let left = (t.end - Date.now()) / 1000;
+  if (left <= 0) {
+    if (t.seg + 1 < t.segments.length) {
+      t.seg++; t.end = Date.now() + t.segments[t.seg].sec * 1000; beep(1); left = t.segments[t.seg].sec;
+    } else { const fn = t.onEnd; stopTimer(); fn(); return; }
+  }
+  const el = document.getElementById('clock'); if (el) el.textContent = mmss(left);
+  const lb = document.getElementById('clockLabel'); if (lb) lb.textContent = t.segments[t.seg].label;
+}
+
+// ---------- Darstellung ----------
+function targetText(it, ex) {
+  const side = ex.perSide ? ' pro Seite' : '';
+  return it.time ? `<b>${it.time} s</b>${side}` : `<b>${it.reps} Wdh.</b>${side}`;
+}
+
+function header() {
+  const pct = Math.round((doneSets() / totalSets()) * 100);
+  return `<div class="wo-top">
+      <span class="muted small">Einheit ${esc(wo.key)} · Übung ${Math.min(wo.i + 1, wo.items.length)}/${wo.items.length}</span>
+      <button class="btn ghost" data-act="quit" aria-label="Einheit beenden">Beenden</button>
+    </div>
+    <div class="progress"><div style="width:${pct}%"></div></div>`;
+}
+
+function setDots() {
+  const n = cur().sets, d = wo.results[wo.i].sets.length;
+  return `<div class="setdots">${Array.from({ length: n }, (_, k) => `<span class="${k < d ? 'done' : k === wo.set && wo.mode === 'work' ? 'now' : ''}"></span>`).join('')}</div>`;
+}
+
+function stepper(id, value, step, label) {
+  return `<label><span class="muted small">${label}</span>
+    <div class="stepper"><button type="button" data-act="dec" data-for="${id}" data-step="${step}" aria-label="weniger">−</button>
+    <input id="${id}" type="number" inputmode="decimal" value="${value}" min="0" step="${step}">
+    <button type="button" data-act="inc" data-for="${id}" data-step="${step}" aria-label="mehr">+</button></div></label>`;
+}
+
+function renderWork() {
+  const it = cur(), ex = curEx();
+  const last = store.lastSetFor(wo.athlete, ex.id);
+  const prevThis = wo.results[wo.i].sets.at(-1);
+  let body;
+  if (it.time) {
+    const running = wo.timer?.kind === 'work';
+    body = `<div class="clock" id="clock">${mmss(it.time)}</div>
+      <div class="clock-sub" id="clockLabel">${ex.perSide ? 'Erst links, nach dem Ton rechts' : 'Halten'}</div>
+      <div class="wo-actions">
+        ${running
+          ? `<button class="btn big block secondary" data-act="timeEarly">Vorzeitig beendet</button>`
+          : `<button class="btn big block" data-act="timeStart">Start</button>
+             <button class="btn block secondary" data-act="timeManual">Ohne Timer abhaken</button>`}
+        ${links()}
+      </div>`;
+  } else {
+    const reps = prevThis?.reps ?? it.reps;
+    const weight = prevThis?.weight ?? last?.weight ?? 0;
+    body = `<div class="inputs">
+        ${stepper('inReps', reps, 1, 'Wiederholungen')}
+        ${WEIGHTED.has(ex.eq) ? stepper('inWeight', weight, ex.eq === 'gym' ? 2.5 : 1, ex.eq === 'stange' ? 'Zusatzgewicht kg' : 'Gewicht kg') : `<div class="muted small" style="align-self:end;padding-bottom:12px">${esc(EQUIPMENT[ex.eq])}</div>`}
+      </div>
+      ${last && WEIGHTED.has(ex.eq) ? `<p class="muted small">Letztes Mal: ${last.reps} Wdh. × ${last.weight} kg</p>` : ''}
+      <div class="wo-actions">
+        <button class="btn big block" data-act="setDone">Satz ${wo.set + 1} geschafft</button>
+        ${links()}
+      </div>`;
+  }
+  const weak = weakMatches(ex, weakSpots(wo.athlete).map((w) => w.key));
+  return `${header()}
+    <div class="wo-name">${esc(ex.name)}</div>
+    ${weak.length ? `<div class="weak-tag" style="margin:0 0 6px">★ Arbeitet an deiner Schwachstelle: ${weak.map((k) => esc(WEAK_SPOTS[k])).join(', ')}</div>` : ''}
+    <div class="anim-box wo-anim" data-ex="${ex.id}"></div>
+    <div class="wo-target">Satz ${wo.set + 1} von ${it.sets} · ${targetText(it, ex)} · Pause ${it.rest} s</div>
+    ${setDots()}
+    ${wo.showCue
+      ? `<div class="cue"><p>${esc(ex.cue)}</p><p class="muted small" style="margin:0">${esc(ex.why)}</p></div>`
+      : `<button class="btn ghost" data-act="cue" style="align-self:flex-start;margin:-6px 0 6px -10px">Ausführung anzeigen</button>`}
+    ${body}`;
+}
+
+function links() {
+  return `<div class="wo-links">
+    <button class="btn ghost" data-act="swap">Übung tauschen</button>
+    <button class="btn ghost" data-act="skip">Übung überspringen</button></div>`;
+}
+
+function renderRest() {
+  const nx = wo.pending, nIt = wo.items[nx.i], nEx = byId[nIt.exId];
+  return `${header()}
+    <div class="wo-name">Pause</div>
+    <div class="clock rest" id="clock">${mmss(cur().rest)}</div>
+    <div class="clock-sub" id="clockLabel">Pause</div>
+    <div class="card"><div class="muted small">Als Nächstes</div>
+      <b>${esc(nEx.name)}</b><div class="small">Satz ${nx.set + 1} von ${nIt.sets} · ${targetText(nIt, nEx)}</div>
+      ${nx.i !== wo.i ? `<div class="anim-box wo-anim small-anim" data-ex="${nEx.id}"></div>` : ''}</div>
+    <div class="wo-actions">
+      <button class="btn big block" data-act="restSkip">Weiter</button>
+      <button class="btn block secondary" data-act="restPlus">+15 s</button>
+    </div>`;
+}
+
+function renderSwap() {
+  const alts = alternatives(cur().exId, wo.athlete, wo.equipment);
+  return `${header()}
+    <div class="wo-name">Übung tauschen</div>
+    <p class="muted">Statt <b>${esc(curEx().name)}</b> – gleiches Bewegungsmuster, passend zu deiner Ausrüstung. Der Tausch gilt auch für künftige Einheiten.</p>
+    <div class="swaplist">${alts.length ? alts.map((a) => `<button data-act="swapTo" data-id="${a.id}"><b>${esc(a.name)}</b><br><span class="muted small">${esc(EQUIPMENT[a.eq])} · Stufe ${a.level}</span></button>`).join('') : '<p class="muted">Keine Alternative mit deiner Ausrüstung.</p>'}</div>
+    <div class="wo-actions"><button class="btn block secondary" data-act="swapCancel">Zurück</button></div>`;
+}
+
+function renderFinish() {
+  const min = Math.max(1, Math.round((Date.now() - wo.startedAt) / 60000));
+  const n = doneSets();
+  return `<div class="wo-top"><span class="muted small">Einheit ${esc(wo.key)}</span></div>
+    <div class="wo-name">${n ? 'Stark gemacht! 💪' : 'Einheit beenden'}</div>
+    <div class="kpis">
+      <div class="kpi"><b>${n}</b><span>Sätze</span></div>
+      <div class="kpi"><b>${wo.results.filter((r) => r.sets.length).length}</b><span>Übungen</span></div>
+      <div class="kpi"><b>${min}</b><span>Minuten</span></div>
+    </div>
+    <label class="field"><span>Wie anstrengend war die Einheit? (1 = sehr leicht, 10 = maximal) <b id="rpeVal">6</b></span>
+      <input type="range" id="rpe" min="1" max="10" value="6"></label>
+    <label class="field"><span>Notiz (z. B. Beschwerden, Gefühl)</span><textarea id="note"></textarea></label>
+    <div class="wo-actions">
+      <button class="btn big block" data-act="save" ${n ? '' : 'disabled'}>Speichern</button>
+      <button class="btn block danger" data-act="discard">Verwerfen</button>
+      ${n < totalSets() ? '<button class="btn block secondary" data-act="resume">Weiter trainieren</button>' : ''}
+    </div>`;
+}
+
+function render() {
+  const html = { work: renderWork, rest: renderRest, swap: renderSwap, finish: renderFinish }[wo.mode]();
+  overlay().innerHTML = `<div class="wo">${html}</div>`;
+  const box = overlay().querySelector('.anim-box[data-ex]');
+  if (box) mountAnim(box, box.dataset.ex);
+  if (wo.mode === 'finish') {
+    const r = document.getElementById('rpe');
+    r.oninput = () => { document.getElementById('rpeVal').textContent = r.value; };
+  }
+  updateClock();
+}
+
+// ---------- Bedienung ----------
+function num(id) { const v = parseFloat(document.getElementById(id)?.value); return Number.isFinite(v) ? v : 0; }
+
+function onClick(e) {
+  const b = e.target.closest('[data-act]'); if (!b || !wo) return;
+  const act = b.dataset.act;
+  // AudioContext braucht eine Nutzeraktion, deshalb hier vorbereiten
+  try { audio ||= new (window.AudioContext || window.webkitAudioContext)(); audio.resume?.(); } catch (_) { /* */ }
+  const it = wo.mode !== 'finish' ? cur() : null;
+
+  switch (act) {
+    case 'inc': case 'dec': {
+      const inp = document.getElementById(b.dataset.for);
+      const step = parseFloat(b.dataset.step);
+      inp.value = Math.max(0, Math.round(((parseFloat(inp.value) || 0) + (act === 'inc' ? step : -step)) * 10) / 10);
+      break;
+    }
+    case 'cue': wo.showCue = true; render(); break;
+    case 'setDone': {
+      const entry = { reps: num('inReps') };
+      if (document.getElementById('inWeight')) entry.weight = num('inWeight');
+      recordSet(entry); break;
+    }
+    case 'timeStart': {
+      const ex = curEx();
+      const segs = ex.perSide
+        ? [{ label: 'Linke Seite', sec: it.time }, { label: 'Seite wechseln', sec: 5 }, { label: 'Rechte Seite', sec: it.time }]
+        : [{ label: 'Halten', sec: it.time }];
+      startTimer(segs, 'work', () => { beep(2); recordSet({ time: it.time }); });
+      render(); break;
+    }
+    case 'timeEarly': {
+      const t = wo.timer;
+      const elapsed = Math.round((Date.now() - t.startedAt) / 1000);
+      // Bei Übungen pro Seite zählt die Zeit der gerade laufenden Seite
+      const per = Math.min(it.time, Math.max(0,
+        t.seg === 0 ? elapsed : t.seg === 1 ? it.time : elapsed - it.time - 5));
+      stopTimer(); recordSet({ time: per }); break;
+    }
+    case 'timeManual': recordSet({ time: it.time }); break;
+    case 'restSkip': goTo(wo.pending); break;
+    case 'restPlus': if (wo.timer) wo.timer.end += 15000; updateClock(); break;
+    case 'skip': {
+      const pos = wo.i + 1 < wo.items.length ? { i: wo.i + 1, set: 0 } : null;
+      goTo(pos); break;
+    }
+    case 'swap': stopTimer(); wo.mode = 'swap'; render(); break;
+    case 'swapCancel': wo.mode = 'work'; render(); break;
+    case 'swapTo': {
+      const ex = byId[b.dataset.id];
+      wo.items[wo.i] = { ...it, exId: ex.id, ...prescribe(ex, wo.phaseKey, wo.athlete) };
+      wo.results[wo.i] = { exId: ex.id, sets: [] };
+      wo.set = 0;
+      wo.athlete.swaps ||= {};
+      wo.athlete.swaps[it.swapKey] = ex.id;
+      store.save();
+      wo.mode = 'work'; render(); break;
+    }
+    case 'quit': stopTimer(); wo.mode = 'finish'; render(); break;
+    case 'resume': {
+      // zur ersten unvollständigen Übung zurück
+      const i = wo.items.findIndex((x, k) => wo.results[k].sets.length < x.sets);
+      wo.i = Math.max(0, i); wo.set = wo.results[wo.i].sets.length; wo.mode = 'work'; render(); break;
+    }
+    case 'discard':
+      if (!doneSets() || confirm('Einheit verwerfen? Die erfassten Sätze gehen verloren.')) close();
+      break;
+    case 'save': {
+      const now = new Date();
+      store.addLog(wo.athlete, {
+        id: store.newId(), date: now.toISOString(), week: isoWeek(now),
+        sessionKey: wo.key, phase: wo.phaseKey, phaseName: PHASES[wo.phaseKey].short,
+        durationMin: Math.max(1, Math.round((Date.now() - wo.startedAt) / 60000)),
+        rpe: Number(document.getElementById('rpe').value),
+        note: document.getElementById('note').value.trim(),
+        items: wo.results.filter((r) => r.sets.length),
+      });
+      close(); break;
+    }
+  }
+}

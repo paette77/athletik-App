@@ -1,0 +1,9 @@
+# Exporte mit Athletendaten gehören nicht ins Repository
+athletik-*.json
+
+# System- und Editor-Dateien
+Thumbs.db
+.DS_Store
+*.log
+node_modules/
+.claude/settings.local.json

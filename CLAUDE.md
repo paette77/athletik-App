@@ -1,0 +1,32 @@
+# AthletikApp
+
+Web-App (PWA, iPhone-tauglich, offline) für Athletiktraining von Triathleten: Kraft, Stabilität, Sprungkraft, Beweglichkeit. Mehrere Athleten. Eigenständig, unabhängig von der TrainingsdatenApp.
+
+Sprache in Gesprächen, UI und Doku: Deutsch.
+
+## Stand: Prototyp (2026-11-26)
+- Reines HTML/CSS/JS (ES-Module), keine Abhängigkeiten, kein Build. Start: `App starten.cmd` bzw. `node server.js` → `http://localhost:8790` (8787 belegt die TrainingsdatenApp).
+- Daten nur im Browser (`localStorage`, Schlüssel `athletik.v1`); Export/Import als JSON.
+- Mehrere Athleten auf einem Gerät umschaltbar. Echte Mehrbenutzer-Nutzung (Konten, Trainer-Sicht, Sync) braucht Stufe 2.
+
+## Aufbau
+- `js/data.js` – Übungsbibliothek (Muster, Kategorie, Ausrüstung, Stufe, Ausführung, Nutzen) und Athletik-Tests mit Richtwerten
+- `js/plan.js` – Periodisierung nach Renndatum (Grundlage > 16 Wo., Maximalkraft 16–8, Erhalt 8–2, Taper < 2, Übergang bis 4 Wo. nach dem Rennen), Einheiten-Vorlagen A/B/C, Übungsauswahl nach Ausrüstung/Stufe, Dosierung
+- `js/workout.js` – Workout-Begleiter (Sätze, Gewichte, Halte-/Pausen-Timer mit Ton, Übung tauschen, RPE)
+- `js/app.js` – Ansichten Plan, Übungen, Fortschritt, Athleten (Hash-Routing)
+- `js/store.js` – Datenhaltung; `js/charts.js` – SVG-Diagramme
+- `js/anim.js` – Mini-Animations-Engine (Strichfigur, Keyframes, 2-Gelenk-IK, Seiten-/Frontansicht); `js/anims.js` – Keyframes für jede Übung (Winkel: 0 = unten, 90 = vorn, 180 = oben). Neue Übung in `data.js` braucht auch einen Eintrag in `anims.js`.
+- `dev/animationen.html` – Prüfseite: alle Keyframes nebeneinander (`?from=0&n=8`, Häkchen „Animiert“)
+- Schwachstellen: `WEAK_SPOTS` + Zuordnung `targets` in `data.js`; `weakSpots(athlete)` in `plan.js` = Profil-Auswahl + Tests unter Richtwert. Passende Übungen bekommen ★, werden bei der Auswahl bevorzugt, und jede Einheit (außer Taper) enthält mindestens eine davon.
+- Ausrüstung je Einheit: `athlete.sessionSetup[i] = { equipment }` (i = 1./2./3. Einheit der Woche, `equipment: null` = Profil). Einstellbar im Plan unter „Ausrüstung ändern“. Wochentage wurden bewusst wieder entfernt (Nutzerwunsch). `eqSet()` in `plan.js`: Studio (`gym`) schließt Kurzhanteln, Stange und Band ein. Getauschte Übungen, die die Ausrüstung der Einheit nicht hergibt, werden neu gewählt.
+- `sw.js` – neue JS-Dateien in `SHELL` eintragen und `CACHE`-Version erhöhen.
+
+## Grundregeln
+- Fachliche Inhalte als Vorschlag kennzeichnen, keine medizinische Beratung; bei Schmerz Übung abbrechen/tauschen.
+- Richtwerte sind grobe Orientierung, als solche beschriften.
+- Keine Secrets im Repo.
+
+## Nächste Schritte (Ideen)
+- Stufe 2: Server mit Konten (Athlet/Trainer), Sync zwischen Geräten – z. B. auf dem Raspberry Pi wie die TrainingsdatenApp.
+- Fachliche Prüfung der Dosierung durch einen Coach-Agenten; Team-Agenten wie in den Nachbarprojekten erst nach Rückfrage anlegen.
+- Optional: Strava-Abgleich (harte Tage erkennen), eigene Übungen, Einheit auf Wochentage legen.

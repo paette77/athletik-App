@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Animationen prüfen</title>
+  <link rel="stylesheet" href="../styles.css">
+  <style>
+    body { padding: 16px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 12px; }
+    .cell { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 8px; }
+    .frames { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 4px; }
+    .frames .anim-box { margin: 0; }
+    .cell b { font-size: .85rem; }
+  </style>
+</head>
+<body>
+  <h1>Animationen prüfen</h1>
+  <p class="muted small">Entwickler-Seite: zeigt die Keyframes jeder Übung nebeneinander. <label><input type="checkbox" id="live"> Animiert</label></p>
+  <div class="grid" id="grid"></div>
+  <script type="module">
+    import { EXERCISES } from '../js/data.js';
+    import { ANIMS } from '../js/anims.js';
+    import { mountAnim } from '../js/anim.js';
+    const grid = document.getElementById('grid');
+    // ?from=0&n=8 zeigt nur einen Ausschnitt
+    const qs = new URLSearchParams(location.search);
+    const from = Number(qs.get('from') || 0), cnt = Number(qs.get('n') || EXERCISES.length);
+    function render(live) {
+      grid.innerHTML = '';
+      for (const e of EXERCISES.slice(from, from + cnt)) {
+        const cell = document.createElement('div'); cell.className = 'cell';
+        const n = ANIMS[e.id]?.keys.length || 0;
+        cell.innerHTML = `<b>${e.name}</b> <span class="small muted">${e.id}${n ? '' : ' – FEHLT'}</span><div class="frames"></div>`;
+        const frames = cell.querySelector('.frames');
+        for (let i = 0; i < (live ? 1 : n); i++) {
+          const b = document.createElement('div'); b.className = 'anim-box'; frames.append(b);
+          mountAnim(b, e.id, live ? {} : { key: i });
+        }
+        grid.append(cell);
+      }
+    }
+    document.getElementById('live').onchange = (ev) => render(ev.target.checked);
+    render(false);
+  </script>
+</body>
+</html>

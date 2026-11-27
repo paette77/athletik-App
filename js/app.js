@@ -1,0 +1,451 @@
+import { EXERCISES, byId, EQUIPMENT, CATEGORIES, DISCIPLINES, LEVELS, TESTS, PATTERNS, WEAK_SPOTS } from './data.js';
+import { PHASES, PHASE_WINDOWS, buildWeek, estimateMinutes, isoWeek, parseDate, eqSet, weakSpots, weakMatches } from './plan.js';
+import { mountAnim } from './anim.js';
+import { lineChart, barChart } from './charts.js';
+import { startWorkout } from './workout.js';
+import * as store from './store.js';
+
+const $ = (s, el = document) => el.querySelector(s);
+const view = $('#view');
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmtDate = (d, opts = { day: '2-digit', month: '2-digit', year: 'numeric' }) => new Date(d).toLocaleDateString('de-DE', opts);
+const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const initials = (n) => n.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('') || '?';
+const DISTANCES = { sprint: 'Sprintdistanz', olympisch: 'Olympische Distanz', mittel: 'Mitteldistanz (70.3)', lang: 'Langdistanz' };
+
+// ---------------------------------------------------------------- Router
+function route() {
+  const [, tab = 'plan', sub] = (location.hash || '#/plan').split('/');
+  const a = store.active();
+  updateChrome(a, tab);
+  if (!a && !(tab === 'athleten' && sub)) return renderWelcome();
+  ({ plan: renderPlan, uebungen: renderLibrary, fortschritt: renderProgress, athleten: renderAthletes }[tab] || renderPlan)(a, sub);
+  view.focus({ preventScroll: true });
+  window.scrollTo(0, 0);
+}
+
+function updateChrome(a, tab) {
+  document.querySelectorAll('.tabbar a').forEach((el) => el.classList.toggle('active', el.dataset.tab === tab));
+  const chip = $('#athleteChip');
+  chip.textContent = a ? a.name : 'Kein Athlet';
+  chip.hidden = !a;
+}
+
+$('#athleteChip').onclick = () => { location.hash = '#/athleten'; };
+window.addEventListener('hashchange', route);
+
+// ---------------------------------------------------------------- Willkommen
+function renderWelcome() {
+  view.innerHTML = `<div class="card empty">
+      <h1>Athletik für Triathleten</h1>
+      <p class="muted">Kraft-, Stabi- und Mobility-Training, das sich nach deinem Rennkalender richtet – mit Workout-Begleiter am Handy und Athletik-Tests.</p>
+      <a class="btn big" href="#/athleten/neu">Ersten Athleten anlegen</a>
+    </div>
+    <div class="card small muted">Tipp: Am iPhone in Safari „Teilen → Zum Home-Bildschirm" – dann startet die App wie eine normale App.</div>`;
+}
+
+// ---------------------------------------------------------------- Plan
+function timeline(a, days) {
+  if (days == null || days < 0) return '';
+  const total = 168;
+  const pos = Math.min(1, Math.max(0, (total - days) / total));
+  const segs = PHASE_WINDOWS.map((w) => `<div style="width:${((w.from - w.to) / total) * 100}%;background:${PHASES[w.key].color}"></div>`).join('');
+  const labels = PHASE_WINDOWS.map((w) => `<span style="width:${((w.from - w.to) / total) * 100}%">${PHASES[w.key].short}</span>`).join('');
+  return `<div class="timeline-wrap"><div class="timeline">${segs}</div>
+      <div class="timeline-marker" style="left:${pos * 100}%" title="Heute"></div></div>
+    <div class="timeline-labels">${labels}</div>
+    ${days > total ? `<p class="small muted" style="margin-top:6px">Die Phasen starten 24 Wochen vor dem Rennen, also in ${Math.ceil((days - total) / 7)} Wochen. Bis dahin: Grundlage.</p>` : ''}`;
+}
+
+function countdownText(a, days) {
+  if (days == null) return '';
+  const race = esc(a.raceName || 'Rennen');
+  if (days < 0) return `${race} war vor ${-days} Tagen`;
+  if (days === 0) return `Heute ist ${race} – viel Erfolg!`;
+  const w = Math.floor(days / 7), d = days % 7;
+  return `Noch ${w ? `${w} ${w === 1 ? 'Woche' : 'Wochen'}` : ''}${w && d ? ' und ' : ''}${d ? `${d} ${d === 1 ? 'Tag' : 'Tage'}` : ''} bis ${race}`;
+}
+
+function renderPlan(a) {
+  const wk = buildWeek(a);
+  const ph = PHASES[wk.phase.key];
+  const weekLogs = a.logs.filter((l) => l.week === wk.week);
+  const doneBy = Object.fromEntries(weekLogs.map((l) => [l.sessionKey, l]));
+  const allDone = wk.sessions.every((s) => doneBy[s.key]);
+
+  let taperNote = '';
+  if (wk.phase.key === 'taper' && a.raceDate) {
+    const last = parseDate(a.raceDate); last.setDate(last.getDate() - 6);
+    taperNote = `<p class="small"><b>Letzte Krafteinheit bis ${fmtDate(last, { weekday: 'long', day: '2-digit', month: '2-digit' })}.</b></p>`;
+  }
+
+  const weak = weakSpots(a);
+  const weakKeys = weak.map((w) => w.key);
+  const weakTag = (ex) => {
+    const m = weakMatches(ex, weakKeys);
+    return m.length ? `<span class="weak-tag">★ ${m.map((k) => esc(WEAK_SPOTS[k])).join(', ')}</span>` : '';
+  };
+
+  const eqNames = (list) => (list.length ? list.map((k) => EQ_SHORT[k] || EQUIPMENT[k]).join(', ') : 'nur Körpergewicht');
+  const sessionsHtml = wk.sessions.map((s, idx) => {
+    const done = doneBy[s.key];
+    const setupOpen = openSetup === idx;
+    return `<div class="card session ${done ? 'done' : ''}">
+      <div class="session-head">
+        <div class="row"><div class="session-letter">${esc(s.key)}</div>
+          <div><h3 style="margin:0">Einheit ${esc(s.key)}</h3>
+          <div class="small muted">ca. ${estimateMinutes(s)} min · ${s.items.length} Übungen</div></div></div>
+        ${done ? `<span class="badge ok">✓ ${fmtDate(done.date, { weekday: 'short', day: '2-digit', month: '2-digit' })}</span>` : ''}
+      </div>
+      <details class="setup" data-setup="${idx}" ${setupOpen ? 'open' : ''}>
+        <summary><span class="small">🏋 ${esc(eqNames(s.equipment))}${s.ownEquipment ? '' : ' <span class="muted">(Profil)</span>'}</span><span class="small link">Ausrüstung ändern</span></summary>
+        <div class="setup-body">
+          <div class="seg">
+            <label><input type="radio" name="eqmode${idx}" value="profil" data-eqmode="${idx}" ${s.ownEquipment ? '' : 'checked'}>Wie im Profil</label>
+            <label><input type="radio" name="eqmode${idx}" value="eigen" data-eqmode="${idx}" ${s.ownEquipment ? 'checked' : ''}>Eigene Ausrüstung</label>
+          </div>
+          ${s.ownEquipment ? `<div class="checks" style="margin-top:8px">${Object.entries(EQUIPMENT).filter(([k]) => k !== 'koerper').map(([k, v]) =>
+            `<label><input type="checkbox" data-eq="${idx}" value="${k}" ${s.equipment.includes(k) ? 'checked' : ''}>${v}</label>`).join('')}</div>
+            <p class="small muted" style="margin:6px 0 0">Studio schließt Kurzhanteln, Stange und Band mit ein. Die Übungen dieser Einheit werden sofort angepasst.</p>` : ''}
+        </div>
+      </details>
+      <ul class="exlist">${s.items.map((it) => {
+        const ex = byId[it.exId];
+        const dose = it.time ? `${it.sets} × ${it.time} s` : `${it.sets} × ${it.reps}`;
+        return `<li><span>${esc(ex.name)}${weakTag(ex)}</span><span class="dose">${dose}${ex.perSide ? ' /Seite' : ''}</span></li>`;
+      }).join('')}</ul>
+      <button class="btn block ${done ? 'secondary' : ''}" style="margin-top:12px" data-start="${idx}">${done ? 'Nochmal trainieren' : 'Einheit starten'}</button>
+    </div>`;
+  }).join('');
+
+  const recent = a.logs.slice(-4).reverse();
+
+  view.innerHTML = `
+    <div class="card">
+      <div class="spread"><span class="phase-pill" style="--pc:${ph.color}">${esc(ph.name)}</span>
+        <span class="badge">KW ${wk.week.slice(-2)}</span></div>
+      ${wk.phase.days != null ? `<p style="margin:8px 0 0"><b>${countdownText(a, wk.phase.days)}</b> <span class="muted small">${a.raceDate ? '· ' + fmtDate(a.raceDate) : ''}</span></p>` : ''}
+      ${timeline(a, wk.phase.days)}
+      <p style="margin-top:12px">${esc(ph.desc)}</p>
+      <p class="small muted" style="margin:0"><b>Intensität:</b> ${esc(ph.intensity)}</p>
+      ${taperNote}
+      ${wk.phase.note ? `<p class="small" style="margin:8px 0 0">${esc(wk.phase.note)} <a href="#/athleten/${a.id}">Rennziel eintragen</a></p>` : ''}
+    </div>
+
+    ${weak.length ? `<div class="card">
+      <div class="spread"><h3 style="margin:0">Deine Schwachstellen</h3><a class="small" href="#/athleten/${a.id}">ändern</a></div>
+      <ul class="weak-list">${weak.map((w) => `<li><b>★ ${esc(w.label)}</b><span class="small muted">${w.sources.map(esc).join(' · ')}</span></li>`).join('')}</ul>
+      <p class="small muted" style="margin:0">Übungen mit ★ arbeiten gezielt daran; jede Einheit enthält mindestens eine davon. Bei akuten Schmerzen erst ärztlich abklären und nur schmerzfrei trainieren.</p>
+    </div>` : `<p class="small muted">Tipp: Trag im <a href="#/athleten/${a.id}">Profil</a> deine Schwachstellen ein oder mach die <a href="#/fortschritt">Athletik-Tests</a> – dann bekommt jede Einheit gezielte Übungen dafür.</p>`}
+
+    <div class="section-title">Diese Woche · ${wk.sessions.length} ${wk.sessions.length === 1 ? 'Einheit' : 'Einheiten'}${allDone ? ' · alles erledigt 🎉' : ''}</div>
+    ${sessionsHtml}
+
+    <div class="card small">
+      <h3>So passt Athletik in die Triathlon-Woche</h3>
+      <p>• Kraft an <b>harten Tagen</b> machen – direkt nach der Ausdauereinheit oder mit mindestens 6 Stunden Abstand. So bleiben lockere Tage wirklich locker.</p>
+      <p>• Nicht am Tag vor einer Schlüsseleinheit (langer Lauf, harte Intervalle).</p>
+      <p>• 5–10 Minuten aufwärmen (locker radeln oder laufen, dann Mobility).</p>
+      <p style="margin:0">• <b>Schmerz ist kein Trainingsreiz:</b> Übung abbrechen oder tauschen. Bei anhaltenden Beschwerden Arzt oder Physio fragen.</p>
+    </div>
+
+    ${recent.length ? `<div class="section-title">Zuletzt trainiert</div>
+      <div class="card"><ul class="exlist">${recent.map((l) => `<li><span>${fmtDate(l.date, { weekday: 'short', day: '2-digit', month: '2-digit' })} · Einheit ${esc(l.sessionKey)} <span class="muted small">(${esc(l.phaseName || '')})</span></span>
+        <span class="dose">${l.items.reduce((n, i) => n + i.sets.length, 0)} Sätze · RPE ${l.rpe}</span></li>`).join('')}</ul></div>` : ''}
+  `;
+
+  view.querySelectorAll('[data-start]').forEach((b) => {
+    b.onclick = () => startWorkout(a, wk.sessions[Number(b.dataset.start)], route);
+  });
+
+  // Ausrüstung je Einheit
+  const setup = (i) => {
+    a.sessionSetup ||= [];
+    a.sessionSetup[i] ||= {};
+    return a.sessionSetup[i];
+  };
+  const apply = (i) => { openSetup = i; store.upsertAthlete(a); renderPlan(a); };
+  view.querySelectorAll('details.setup').forEach((d) => {
+    d.ontoggle = () => { const i = Number(d.dataset.setup); if (d.open) openSetup = i; else if (openSetup === i) openSetup = null; };
+  });
+  view.querySelectorAll('[data-eqmode]').forEach((r) => {
+    r.onchange = () => {
+      const i = Number(r.dataset.eqmode);
+      // Beim Umschalten auf "eigene" mit der Profil-Ausrüstung starten
+      setup(i).equipment = r.value === 'eigen' ? [...(a.equipment || [])] : null;
+      apply(i);
+    };
+  });
+  view.querySelectorAll('[data-eq]').forEach((c) => {
+    c.onchange = () => {
+      const i = Number(c.dataset.eq);
+      setup(i).equipment = [...view.querySelectorAll(`[data-eq="${i}"]:checked`)].map((x) => x.value);
+      apply(i);
+    };
+  });
+}
+let openSetup = null;
+const EQ_SHORT = { band: 'Band', kh: 'Kurzhanteln', stange: 'Klimmzugstange', gym: 'Studio' };
+
+// ---------------------------------------------------------------- Übungen
+const lib = { cat: '', disc: '', q: '', onlyAvail: false, onlyWeak: false };
+
+function renderLibrary(a) {
+  const chips = (group, opts, labelAll) => `<div class="filters" role="group">
+    <button data-f="${group}" data-v="" aria-pressed="${!lib[group]}">${labelAll}</button>
+    ${Object.entries(opts).map(([k, v]) => `<button data-f="${group}" data-v="${k}" aria-pressed="${lib[group] === k}">${v}</button>`).join('')}</div>`;
+  view.innerHTML = `
+    <h1>Übungen</h1>
+    <input class="search" type="search" id="q" placeholder="Übung suchen …" value="${esc(lib.q)}" aria-label="Übung suchen">
+    ${chips('cat', CATEGORIES, 'Alle')}
+    ${chips('disc', DISCIPLINES, 'Alle Disziplinen')}
+    <div class="row wrap small" style="margin:4px 0 12px;gap:6px 16px">
+      <label class="row"><input type="checkbox" id="onlyAvail" ${lib.onlyAvail ? 'checked' : ''}> Nur mit meiner Ausrüstung</label>
+      <label class="row"><input type="checkbox" id="onlyWeak" ${lib.onlyWeak ? 'checked' : ''}> ★ Nur für meine Schwachstellen</label>
+    </div>
+    <div id="exList"></div>`;
+  const weakKeys = weakSpots(a).map((w) => w.key);
+  const list = () => {
+    // Profil plus alles, was bei einzelnen Einheiten eingestellt ist (z. B. montags Studio)
+    const eq = eqSet([...(a.equipment || []), ...(a.sessionSetup || []).flatMap((s) => s?.equipment || [])]);
+    const q = lib.q.trim().toLowerCase();
+    const items = EXERCISES.filter((e) => (!lib.cat || e.cat === lib.cat) && (!lib.disc || e.focus.includes(lib.disc))
+      && (!q || (e.name + ' ' + e.cue + ' ' + e.why).toLowerCase().includes(q)) && (!lib.onlyAvail || eq.has(e.eq))
+      && (!lib.onlyWeak || weakMatches(e, weakKeys).length));
+    const none = lib.onlyWeak && !weakKeys.length
+      ? `<p class="muted">Noch keine Schwachstellen hinterlegt. Trag sie im <a href="#/athleten/${a.id}">Profil</a> ein oder mach die Athletik-Tests.</p>`
+      : '<p class="muted">Keine passende Übung.</p>';
+    $('#exList').innerHTML = items.length ? `<p class="small muted">${items.length} Übungen</p>` + items.map((e) => {
+      const avail = eq.has(e.eq);
+      const mine = weakMatches(e, weakKeys);
+      return `<details class="ex ${avail ? '' : 'unavailable'}" data-ex="${e.id}"><summary>
+          <span><span class="name"><b>${esc(e.name)}</b></span><br><span class="small muted">${CATEGORIES[e.cat]} · ${PATTERNS[e.pattern]} · Stufe ${e.level}</span>
+          ${mine.length ? `<br><span class="weak-tag" style="margin:0">★ ${mine.map((k) => esc(WEAK_SPOTS[k])).join(', ')}</span>` : ''}</span>
+          <span class="row" style="gap:4px;flex-wrap:wrap;justify-content:flex-end">${e.focus.map((f) => `<span class="badge d-${f}">${DISCIPLINES[f]}</span>`).join('')}</span>
+        </summary><div class="body">
+          <div class="anim-box" aria-label="Animation: ${esc(e.name)}"></div>
+          <p><b>Ausführung:</b> ${esc(e.cue)}</p>
+          <p><b>Nutzen:</b> ${esc(e.why)}</p>
+          ${e.targets.length ? `<p><b>Hilft bei:</b> ${e.targets.map((k) => mine.includes(k) ? `<b class="weak-inline">★ ${esc(WEAK_SPOTS[k])}</b>` : esc(WEAK_SPOTS[k])).join(', ')}</p>` : ''}
+          <p class="small muted" style="margin:0">${esc(EQUIPMENT[e.eq])} · ${e.type === 'time' ? 'auf Zeit' : 'Wiederholungen'}${e.perSide ? ' · pro Seite' : ''}
+          ${avail ? '' : ' · <span style="color:var(--warn)">Ausrüstung fehlt im Profil</span>'}</p>
+        </div></details>`;
+    }).join('') : none;
+    // Animation erst beim Aufklappen starten
+    $('#exList').querySelectorAll('details[data-ex]').forEach((d) => {
+      d.addEventListener('toggle', () => {
+        const box = d.querySelector('.anim-box');
+        if (d.open && !box.firstChild) mountAnim(box, d.dataset.ex);
+        else if (!d.open) box.replaceChildren();
+      });
+    });
+  };
+  list();
+  $('#q').oninput = (e) => { lib.q = e.target.value; list(); };
+  $('#onlyAvail').onchange = (e) => { lib.onlyAvail = e.target.checked; list(); };
+  $('#onlyWeak').onchange = (e) => { lib.onlyWeak = e.target.checked; list(); };
+  view.querySelectorAll('[data-f]').forEach((b) => {
+    b.onclick = () => {
+      lib[b.dataset.f] = b.dataset.v;
+      view.querySelectorAll(`[data-f="${b.dataset.f}"]`).forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+      list();
+    };
+  });
+}
+
+// ---------------------------------------------------------------- Fortschritt
+let progressEx = null;
+
+function renderProgress(a) {
+  const now = new Date();
+  const weeks = [];
+  for (let k = 11; k >= 0; k--) { const d = new Date(now); d.setDate(d.getDate() - k * 7); weeks.push(isoWeek(d)); }
+  const perWeek = weeks.map((w) => ({ label: w.slice(-2), value: a.logs.filter((l) => l.week === w).length }));
+  const cutoff = Date.now() - 28 * 864e5;
+  const recent = a.logs.filter((l) => +new Date(l.date) >= cutoff);
+  const avgRpe = recent.length ? (recent.reduce((s, l) => s + l.rpe, 0) / recent.length).toFixed(1) : '–';
+
+  // Kraftwerte je Übung (nur Übungen mit Gewicht)
+  const strength = {};
+  for (const l of a.logs) for (const it of l.items) {
+    const w = Math.max(0, ...it.sets.map((s) => s.weight || 0));
+    if (!w) continue;
+    (strength[it.exId] ||= []).push({ x: new Date(l.date), y: w });
+  }
+  const strengthIds = Object.keys(strength).sort((x, y) => strength[y].length - strength[x].length);
+  if (!strengthIds.includes(progressEx)) progressEx = strengthIds[0] || null;
+
+  const testsHtml = TESTS.map((t) => {
+    const entries = a.tests.filter((e) => e.testId === t.id).sort((x, y) => x.date.localeCompare(y.date));
+    const last = entries.at(-1);
+    const badge = last ? `<span class="badge ${last.value >= t.ref ? 'ok' : 'warn'}">${last.value} ${t.unit}</span>` : '<span class="badge">noch kein Wert</span>';
+    return `<details class="ex"><summary><span><b>${esc(t.name)}</b><br><span class="small muted">Richtwert ≥ ${t.ref} ${t.unit}</span></span>${badge}</summary>
+      <div class="body">
+        <p class="small">${esc(t.how)}</p>
+        ${last && last.value < t.ref ? `<p class="small weak-inline">★ Unter dem Richtwert – wird als Schwachstelle gewertet: ${t.weak.map((k) => esc(WEAK_SPOTS[k])).join(', ')}. Dein Plan enthält dafür gezielte Übungen.</p>` : ''}
+        ${entries.length > 1 ? lineChart(entries.map((e) => ({ x: parseDate(e.date), y: e.value })), { unit: t.unit, ref: t.ref }) : ''}
+        <form class="row wrap" data-test="${t.id}" style="margin-top:10px">
+          <input type="number" name="value" inputmode="decimal" step="any" min="0" placeholder="${t.unit}" required style="flex:1;min-width:90px">
+          <input type="date" name="date" value="${todayStr()}" required style="flex:1;min-width:140px">
+          <button class="btn" type="submit">Eintragen</button>
+        </form>
+        ${entries.length ? `<ul class="exlist small" style="margin-top:10px">${entries.slice(-5).reverse().map((e) => `<li><span>${fmtDate(e.date)}</span><span class="row"><b>${e.value} ${t.unit}</b><button class="btn ghost" data-del-test="${e.id}" aria-label="Eintrag löschen">✕</button></span></li>`).join('')}</ul>` : ''}
+      </div></details>`;
+  }).join('');
+
+  view.innerHTML = `
+    <h1>Fortschritt</h1>
+    <div class="kpis">
+      <div class="kpi"><b>${a.logs.length}</b><span>Einheiten gesamt</span></div>
+      <div class="kpi"><b>${perWeek.at(-1).value}/${a.sessionsPerWeek}</b><span>diese Woche</span></div>
+      <div class="kpi"><b>${avgRpe}</b><span>Ø Anstrengung (4 Wo.)</span></div>
+    </div>
+    <div class="card"><h3>Einheiten pro Woche</h3>${barChart(perWeek, { target: a.sessionsPerWeek })}
+      <p class="small muted" style="margin:6px 0 0">Beschriftung = Kalenderwoche. Regelmäßigkeit zählt mehr als einzelne harte Einheiten.</p></div>
+
+    <div class="section-title">Athletik-Tests</div>
+    <p class="small muted">Alle 4–6 Wochen wiederholen, am besten ausgeruht. Richtwerte sind grobe Orientierung für Ausdauersportler, keine Norm.</p>
+    ${testsHtml}
+
+    <div class="section-title">Kraftwerte</div>
+    <div class="card">${strengthIds.length ? `
+      <label class="field"><span>Übung</span><select id="exSel">${strengthIds.map((id) => `<option value="${id}" ${id === progressEx ? 'selected' : ''}>${esc(byId[id].name)}</option>`).join('')}</select></label>
+      ${lineChart(strength[progressEx], { unit: 'kg' })}
+      <p class="small muted" style="margin:6px 0 0">Höchstes Gewicht pro Einheit. Bestwert: <b>${Math.max(...strength[progressEx].map((p) => p.y))} kg</b></p>`
+      : '<p class="muted small" style="margin:0">Sobald du Übungen mit Gewicht trainierst, erscheinen hier deine Kraftwerte.</p>'}</div>
+  `;
+
+  view.querySelectorAll('form[data-test]').forEach((f) => {
+    f.onsubmit = (e) => {
+      e.preventDefault();
+      const fd = new FormData(f);
+      store.addTest(a, { id: store.newId(), testId: f.dataset.test, value: Number(fd.get('value')), date: fd.get('date') });
+      renderProgress(a);
+      view.querySelectorAll('details.ex')[TESTS.findIndex((t) => t.id === f.dataset.test)]?.setAttribute('open', '');
+    };
+  });
+  view.querySelectorAll('[data-del-test]').forEach((b) => {
+    b.onclick = () => {
+      const idx = TESTS.findIndex((t) => t.id === a.tests.find((x) => x.id === b.dataset.delTest)?.testId);
+      store.removeTest(a, b.dataset.delTest); renderProgress(a);
+      view.querySelectorAll('details.ex')[idx]?.setAttribute('open', '');
+    };
+  });
+  const sel = $('#exSel'); if (sel) sel.onchange = () => { progressEx = sel.value; renderProgress(a); };
+}
+
+// ---------------------------------------------------------------- Athleten
+function renderAthletes(a, sub) {
+  if (sub) return renderAthleteForm(sub === 'neu' ? store.blankAthlete() : store.athletes().find((x) => x.id === sub), sub === 'neu');
+  const list = store.athletes();
+  view.innerHTML = `
+    <div class="spread"><h1>Athleten</h1><a class="btn" href="#/athleten/neu">+ Neu</a></div>
+    <p class="small muted">Tippe auf einen Athleten, um seinen Plan zu öffnen.</p>
+    ${list.map((x) => {
+      const ph = PHASES[buildWeek(x).phase.key];
+      return `<div class="card athlete ${x.id === a?.id ? 'current' : ''}" data-pick="${x.id}" role="button" tabindex="0" style="cursor:pointer">
+        <div class="avatar">${esc(initials(x.name))}</div>
+        <div style="flex:1;min-width:0"><b>${esc(x.name)}</b>
+          <div class="small muted">${x.raceDate ? `${esc(x.raceName || DISTANCES[x.distance])} · ${fmtDate(x.raceDate)}` : 'kein Rennziel'}</div>
+          <div class="small"><span class="phase-pill" style="--pc:${ph.color};font-weight:600">${ph.short}</span> · ${LEVELS[x.level]} · ${x.logs.length} Einheiten</div></div>
+        <a class="btn ghost" href="#/athleten/${x.id}" data-stop>Bearbeiten</a>
+      </div>`;
+    }).join('')}
+
+    <div class="section-title">Daten</div>
+    <div class="card">
+      <p class="small">Prototyp: Alle Daten liegen nur in diesem Browser. Mit Export/Import kannst du sie sichern oder auf ein anderes Gerät bzw. an einen Trainer weitergeben.</p>
+      <div class="row wrap">
+        <button class="btn secondary" id="exportBtn">Exportieren (JSON)</button>
+        <label class="btn secondary" style="cursor:pointer">Importieren<input type="file" id="importFile" accept="application/json,.json" hidden></label>
+      </div>
+    </div>`;
+
+  view.querySelectorAll('[data-pick]').forEach((el) => {
+    const pick = (e) => {
+      if (e.target.closest('[data-stop]')) return;
+      store.setActive(el.dataset.pick); location.hash = '#/plan';
+    };
+    el.onclick = pick;
+    el.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(e); } };
+  });
+  $('#exportBtn').onclick = () => {
+    const blob = new Blob([store.exportJson()], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = Object.assign(document.createElement('a'), { href: url, download: `athletik-${todayStr()}.json` });
+    document.body.append(link); link.click(); link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+  $('#importFile').onchange = async (e) => {
+    const file = e.target.files[0]; if (!file) return;
+    try { const n = store.importJson(await file.text()); alert(`${n} Athlet(en) importiert.`); route(); }
+    catch (err) { alert('Import fehlgeschlagen: ' + err.message); }
+  };
+}
+
+function renderAthleteForm(a, isNew) {
+  if (!a) { location.hash = '#/athleten'; return; }
+  const seg = (name, opts, val) => `<div class="seg">${Object.entries(opts).map(([k, v]) =>
+    `<label><input type="radio" name="${name}" value="${k}" ${String(val) === k ? 'checked' : ''}>${v}</label>`).join('')}</div>`;
+  view.innerHTML = `
+    <h1>${isNew ? 'Neuer Athlet' : 'Profil bearbeiten'}</h1>
+    <form id="af" class="card" novalidate>
+      <label class="field"><span>Name *</span><input type="text" name="name" value="${esc(a.name)}" required autocomplete="off"></label>
+      <div class="field"><span class="small muted" style="font-weight:600">Erfahrung im Krafttraining</span>${seg('level', LEVELS, a.level)}</div>
+      <div class="field" style="margin-top:12px"><span class="small muted" style="font-weight:600">Athletik-Einheiten pro Woche</span>${seg('sessionsPerWeek', { 1: '1', 2: '2', 3: '3' }, a.sessionsPerWeek)}
+        <p class="small muted" style="margin:4px 0 0">In Kraft-, Erhalt- und Taperphase wird automatisch reduziert.</p></div>
+      <div class="field" style="margin-top:12px"><span class="small muted" style="font-weight:600">Ausrüstung (Standard für alle Einheiten)</span>
+        <div class="checks">${Object.entries(EQUIPMENT).filter(([k]) => k !== 'koerper').map(([k, v]) =>
+          `<label><input type="checkbox" name="equipment" value="${k}" ${a.equipment.includes(k) ? 'checked' : ''}>${v}</label>`).join('')}</div>
+        <p class="small muted" style="margin:4px 0 0">Hast du an einem Tag mehr zur Verfügung (z. B. montags Studio)? Im Plan bei der Einheit unter „Ausrüstung ändern“ einstellen.</p></div>
+
+      <h2 style="margin-top:18px">Rennziel</h2>
+      <label class="field"><span>Rennen</span><input type="text" name="raceName" value="${esc(a.raceName)}" placeholder="z. B. Challenge Roth"></label>
+      <div class="grid2">
+        <label class="field"><span>Datum</span><input type="date" name="raceDate" value="${esc(a.raceDate)}"></label>
+        <label class="field"><span>Distanz</span><select name="distance">${Object.entries(DISTANCES).map(([k, v]) => `<option value="${k}" ${a.distance === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
+      </div>
+      <div class="field"><span class="small muted" style="font-weight:600">Schwächste Disziplin (bekommt eine Zusatzübung)</span>${seg('weakness', { '': 'keine', ...DISCIPLINES }, a.weakness || '')}</div>
+      <div class="field" style="margin-top:12px"><span class="small muted" style="font-weight:600">Schwachstellen &amp; Beschwerden</span>
+        <div class="checks">${Object.entries(WEAK_SPOTS).map(([k, v]) =>
+          `<label><input type="checkbox" name="weakSpots" value="${k}" ${(a.weakSpots || []).includes(k) ? 'checked' : ''}>${v}</label>`).join('')}</div>
+        <p class="small muted" style="margin:4px 0 0">Der Plan baut gezielt Übungen dafür ein. Tests unter dem Richtwert zählen automatisch dazu.</p></div>
+      <label class="field" style="margin-top:12px"><span>Weitere Hinweise</span><textarea name="notes" placeholder="z. B. Achillessehne links empfindlich">${esc(a.notes)}</textarea></label>
+      <p id="formErr" class="small" style="color:var(--danger)" hidden>Bitte einen Namen eingeben.</p>
+      <div class="row wrap">
+        <button class="btn" type="submit">Speichern</button>
+        <a class="btn secondary" href="#/athleten">Abbrechen</a>
+        ${isNew ? '' : '<button class="btn danger" type="button" id="delBtn" style="margin-left:auto">Löschen</button>'}
+      </div>
+    </form>
+    ${isNew ? '' : '<p class="small muted">Übungstausch zurücksetzen: <button class="btn ghost" id="resetSwaps" type="button">Alle getauschten Übungen zurücksetzen</button></p>'}`;
+
+  $('#af').onsubmit = (e) => {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const name = String(fd.get('name')).trim();
+    if (!name) { $('#formErr').hidden = false; return; }
+    Object.assign(a, {
+      name, level: Number(fd.get('level')), sessionsPerWeek: Number(fd.get('sessionsPerWeek')),
+      equipment: fd.getAll('equipment'), raceName: String(fd.get('raceName')).trim(), raceDate: fd.get('raceDate') || '',
+      distance: fd.get('distance'), weakness: fd.get('weakness') || '', weakSpots: fd.getAll('weakSpots'), notes: String(fd.get('notes')).trim(),
+    });
+    store.upsertAthlete(a);
+    if (isNew) store.setActive(a.id);
+    location.hash = isNew ? '#/plan' : '#/athleten';
+  };
+  const del = $('#delBtn');
+  if (del) del.onclick = () => {
+    if (confirm(`${a.name} mit allen Einheiten und Tests löschen? Das lässt sich nicht rückgängig machen.`)) {
+      store.deleteAthlete(a.id); location.hash = '#/athleten';
+    }
+  };
+  const rs = $('#resetSwaps');
+  if (rs) rs.onclick = () => { a.swaps = {}; store.save(); rs.textContent = 'Zurückgesetzt ✓'; rs.disabled = true; };
+}
+
+// ---------------------------------------------------------------- Start
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+route();
