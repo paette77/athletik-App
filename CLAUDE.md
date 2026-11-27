@@ -9,6 +9,12 @@ Sprache in Gesprächen, UI und Doku: Deutsch.
 - Daten nur im Browser (`localStorage`, Schlüssel `athletik.v1`); Export/Import als JSON.
 - Mehrere Athleten auf einem Gerät umschaltbar. Echte Mehrbenutzer-Nutzung (Konten, Trainer-Sicht, Sync) braucht Stufe 2.
 
+## GitHub & Online-Version
+- Repository: https://github.com/paette77/athletik-App (öffentlich, Branch `main`). Git-E-Mail im Repo = GitHub-Noreply-Adresse, nie die private Adresse eintragen.
+- GitHub Pages: https://paette77.github.io/athletik-App/ – wird bei jedem Push auf `main` automatisch aktualisiert. Deshalb alle Pfade relativ halten (kein führendes `/`).
+- Arbeiten von unterwegs: Claude-Cloud-Sitzung auf eigenem Branch → Pull Request → Merge auf GitHub. Am PC danach `git pull`.
+- Daten bleiben pro Gerät im Browser; nie Athletendaten oder Exporte (`athletik-*.json`) committen.
+
 ## Aufbau
 - `js/data.js` – Übungsbibliothek (Muster, Kategorie, Ausrüstung, Stufe, Ausführung, Nutzen) und Athletik-Tests mit Richtwerten
 - `js/plan.js` – Periodisierung nach Renndatum (Grundlage > 16 Wo., Maximalkraft 16–8, Erhalt 8–2, Taper < 2, Übergang bis 4 Wo. nach dem Rennen), Einheiten-Vorlagen A/B/C, Übungsauswahl nach Ausrüstung/Stufe, Dosierung
