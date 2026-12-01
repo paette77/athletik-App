@@ -65,6 +65,12 @@ export const ANIMS = {
   ] },
 
   // ---------- Waden ----------
+  // Kniend, Fersen fixiert: Körper als gerade Linie ab dem Knie langsam nach vorn, mit den Händen abfangen
+  nordic: { dur: 4800, props: [{ line: [[46, 137], [68, 137]], sw: 6 }], keys: [
+    { hip: [96, 104], t: 180, kn1: [96, 144], kn2: [96, 144], n1: [58, 146], n2: [58, 146], f1: -95, f2: -95, w1: [110, 74], w2: [110, 74] },
+    { hip: [119, 111], t: 145, kn1: [96, 144], kn2: [96, 144], n1: [58, 146], n2: [58, 146], f1: -95, f2: -95, w1: [146, 98], w2: [146, 98] },
+    { hip: [131, 124], t: 120, h: -10, kn1: [96, 144], kn2: [96, 144], n1: [58, 146], n2: [58, 146], f1: -95, f2: -95, w1: [172, 146], w2: [168, 146] },
+  ] },
   calf_sl: { dur: 2000, props: [{ box: [105, 134, 64, 16] }], keys: [
     { hip: [100, 54], n1: [100, 132], f1: 110, n2: [82, 106], f2: 0, a1: 40, e1: 60 },
     { hip: [104, 46], n1: [105, 124], f1: 30, n2: [86, 98], f2: 0, a1: 40, e1: 60 },
@@ -200,6 +206,11 @@ export const ANIMS = {
   ] },
 
   // ---------- Beweglichkeit ----------
+  // Einbeinstand, freies Bein angehoben, leichtes Ausbalancieren
+  sl_balance: { dur: 3200, keys: [
+    { hip: [108, 68], n2: [106, 146], f2: 90, l1: 50, k1: -14, f1: 70, w1: [118, 72], w2: [102, 72] },
+    { hip: [106, 68], t: 177, n2: [106, 146], f2: 90, l1: 56, k1: -8, f1: 76, w1: [116, 72], w2: [100, 72] },
+  ] },
   hip_flexor: { dur: 3000, keys: [
     { hip: [94, 106], n1: [142, 146], kn2: [80, 144], n2: [44, 146], f2: -95, a1: 40, e1: 70 },
     { hip: [106, 108], t: 184, h: -6, n1: [142, 146], kn2: [80, 144], n2: [44, 146], f2: -95, a1: 40, e1: 70 },
@@ -325,6 +336,8 @@ export const MUSCLES = {
   step_up: { work: ['quad', 'glute'] },
   bulgarian: { work: ['quad', 'glute'] },
   sl_rdl: { work: ['ham', 'glute'] },
+  nordic: { work: ['ham', 'glute'] },
+  sl_balance: { work: ['calf2', 'gmed'] },
   pistol_box: { work: ['quad', 'glute'] },
   calf_sl: { work: ['calf'] },
   soleus: { work: ['calf'] },

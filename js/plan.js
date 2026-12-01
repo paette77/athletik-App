@@ -61,10 +61,24 @@ const TEMPLATES = {
 
 // Jede Einheit = Mobility zum Aufwärmen + Kraft/Stabi + Dehnen zum Abschluss: [Aufwärmen, Dehnen]
 const MOBILITY = { uebergang: [3, 3], grundlage: [2, 2], kraft: [2, 2], erhalt: [2, 2], taper: [2, 1] };
-export const BLOCKS = { warm: 'Mobility · Aufwärmen', main: 'Kraft & Stabilität', cool: 'Dehnen · Abschluss' };
+export const BLOCKS = { warm: 'Mobility · Aufwärmen', act: 'Aktivieren', main: 'Kraft & Stabilität', cool: 'Dehnen · Abschluss' };
+// Plan-Einheiten nach P.A.R.R.: Prepare – Activate – Reinforce – Recover (Quick Sessions: BLOCKS)
+export const BLOCKS_PARR = { warm: 'Prepare · Vorbereiten', act: 'Activate · Aktivieren', main: 'Reinforce · Kräftigen', cool: 'Recover · Regenerieren' };
+export const blockLabel = (part, items) => (items.some((x) => x.part === 'act') ? BLOCKS_PARR : BLOCKS)[part] || '';
+// Anzahl Aktivierungsübungen je Phase (P.A.R.R.)
+const ACT_COUNT = { uebergang: 2, grundlage: 2, kraft: 2, erhalt: 2, taper: 1 };
 
 // Zusatzübung je nach schwächster Disziplin (erstes Muster, das noch nicht in der Einheit ist)
 const FOCUS_EXTRA = { schwimmen: ['shoulder', 'pull'], rad: ['hip', 'hinge'], lauf: ['calf', 'hip'] };
+// Schwachstellen mit klar belegter Schlüsselübung (siehe EVIDENZ.md): erst sie gilt im Hauptteil
+// als „abgedeckt“, sonst kommt sie als Zusatzübung dazu. Übrige Schwachstellen: jede passende Übung.
+const KEY_EX = {
+  beinbeuger: ['nordic'], leiste: ['copenhagen'],
+  achilles: ['calf_sl', 'soleus', 'calf_weighted', 'calf_machine'],
+  schulter: ['external_rot', 'ytw', 'face_pull', 'pull_apart'],
+  balance: ['sl_balance', 'sl_rdl', 'pistol_box', 'sl_hop'],
+};
+const covers = (e, k) => (KEY_EX[k] ? KEY_EX[k].includes(e.id) : e.targets.includes(k));
 // Hauptübungen bekommen in schweren Phasen mehr Sätze und längere Pausen
 const MAIN = new Set(['squat', 'hinge', 'single_leg']);
 
@@ -155,6 +169,9 @@ export function slotAlternatives(item, athlete, equipment, exclude = []) {
   const eq = eqSet(equipment);
   // Quick Session: jede Mobility-/Dehnübung ist eine mögliche Alternative
   if (item.anyMob) return EXERCISES.filter((e) => e.cat === 'mobility' && e.id !== item.exId && !exclude.includes(e.id) && eq.has(e.eq));
+  // Aktivierung: jede andere Aktivierungsübung
+  if (item.act) return EXERCISES.filter((e) => e.act && e.id !== item.exId && !exclude.includes(e.id)
+    && eq.has(e.eq) && e.level <= athlete.level + 1);
   if (!item.weakKey) return alternatives(item.exId, athlete, equipment, exclude);
   return EXERCISES.filter((e) => e.targets.includes(item.weakKey) && e.id !== item.exId && !exclude.includes(e.id)
     && eq.has(e.eq) && e.level <= athlete.level + 1);
@@ -211,7 +228,44 @@ export function prescribe(ex, phaseKey, athlete) {
     if (!MAIN.has(ex.pattern) && sets > 3) { sets = 3; rest = Math.min(rest, 90); }
   }
   if (athlete.level === 1 && sets > 3) sets = 3;
+  // z. B. Nordic Curls: wenige, saubere exzentrische Wiederholungen reichen
+  if (ex.maxReps && reps) { reps = Math.min(reps, ex.maxReps); sets = Math.min(sets, 3); }
   return { sets, reps: time ? null : reps, time, rest };
+}
+
+// Aktivieren (P.A.R.R.): leicht, ohne Ermüdung – eine Runde, kurze Pause (wie Teil 2 von FIFA 11+)
+export function actDose(ex) {
+  return ex.type === 'time' ? { sets: 1, reps: null, time: 30, rest: 15 } : { sets: 1, reps: 15, time: null, rest: 15 };
+}
+
+// Zwei Aktivierungsübungen: die erste für die wichtigste Schwachstelle (rotiert je Einheit),
+// die zweite aus der anderen Körperregion, damit unten und oben/Rumpf wach sind.
+function pickActivation(athlete, n, used, weak, sessionIndex, variant, mainItems) {
+  const eq = availableEq(athlete);
+  const pool = EXERCISES.filter((e) => e.act && eq.has(e.eq) && e.level <= athlete.level);
+  const order = weak.map((_, i) => weak[(i + sessionIndex) % weak.length]);
+  const mainEx = mainItems.map((it) => byId[it.exId]);
+  const upperMain = mainEx.filter((e) => ['pull', 'push', 'shoulder'].includes(e.pattern)).length;
+  const out = [];
+  for (let k = 0; k < n; k++) {
+    const region = out[0] ? (out[0].region === 'unten' ? 'oben' : 'unten')
+      : (order[0] ? null : (athlete.weakness === 'schwimmen' || upperMain >= 3 ? 'oben' : 'unten'));
+    const score = (e) => {
+      const wi = order.findIndex((w) => e.targets.includes(w));
+      // Schwachstellen zuerst, dann das Muster der schwächsten Disziplin (Schulter fürs Schwimmen, Hüfte für Rad/Lauf)
+      return (wi < 0 ? 0 : 10 - wi * 2) + ((FOCUS_EXTRA[athlete.weakness] || []).includes(e.pattern) ? 2 : 0)
+        + (e.focus.includes(athlete.weakness) ? 1 : 0) + (e.eq !== 'koerper' ? 0.5 : 0);
+    };
+    const c = pool.filter((e) => !used.has(e.id) && (!region || e.region === region))
+      .sort((a, b) => score(b) - score(a) || a.id.localeCompare(b.id));
+    if (!c.length) continue;
+    const best = score(c[0]);
+    const top = c.filter((e) => score(e) >= best - 1);
+    const ex = top[(variant + k) % top.length];
+    used.add(ex.id);
+    out.push(ex);
+  }
+  return out;
 }
 
 export function buildSession(profile, phaseKey, key, sessionIndex, today = new Date()) {
@@ -221,8 +275,9 @@ export function buildSession(profile, phaseKey, key, sessionIndex, today = new D
   const eq = eqSet(equipment);
   const tpl = TEMPLATES[phaseKey][key];
   const patterns = [...tpl];
+  // Aufbau nach P.A.R.R.: kleine Hüft-/Schulterarbeit der Disziplin steckt schon in „Aktivieren“
   const extra = (FOCUS_EXTRA[athlete.weakness] || []).find((p) => !tpl.includes(p));
-  if (extra && phaseKey !== 'uebergang') patterns.push(extra);
+  if (extra && phaseKey !== 'uebergang' && extra !== 'hip' && extra !== 'shoulder') patterns.push(extra);
   // Alle 4 Wochen wechseln die Übungsvarianten (Mesozyklus)
   const block = Math.floor(Number(isoWeek(today).slice(-2)) / 4);
   const weak = weakSpots(athlete).map((w) => w.key);
@@ -244,14 +299,39 @@ export function buildSession(profile, phaseKey, key, sessionIndex, today = new D
     items.push({ slot, swapKey, part, exId: ex.id, ...prescribe(ex, phaseKey, athlete) });
   }
 
-  // Eine Zusatzübung für eine Schwachstelle, die in dieser Einheit noch nicht abgedeckt ist
+  // P.A.R.R. (jede Einheit, auch im Studio): nach dem Vorbereiten gezielt aktivieren, dann kräftigen
+  {
+    const act = [];
+    const n = ACT_COUNT[phaseKey];
+    for (let j = 0; j < n; j++) {
+      const swapKey = `${phaseKey}:${key}:a${j}`;
+      const ex = athlete.swaps?.[swapKey] ? byId[athlete.swaps[swapKey]] : null;
+      if (ex && ex.act && !used.has(ex.id) && eq.has(ex.eq)) { used.add(ex.id); act[j] = ex; }
+    }
+    const missing = act.filter(Boolean).length < n;
+    const auto = missing ? pickActivation(athlete, n, new Set(used), weak, sessionIndex, sessionIndex + block, items.filter((it) => it.part === 'main')) : [];
+    const actItems = [];
+    for (let j = 0; j < n; j++) {
+      const ex = act[j] || auto.find((e) => !used.has(e.id));
+      if (!ex) continue;
+      used.add(ex.id);
+      actItems.push({ slot: `a${j}`, swapKey: `${phaseKey}:${key}:a${j}`, part: 'act', act: true, exId: ex.id, ...actDose(ex) });
+    }
+    const first = items.findIndex((it) => it.part !== 'warm');
+    items.splice(first < 0 ? items.length : first, 0, ...actItems);
+  }
+
+  // Eine Zusatzübung zum Kräftigen für eine Schwachstelle, die im Hauptteil noch fehlt
   if (weak.length && phaseKey !== 'taper') {
     const order = weak.map((_, i) => weak[(i + sessionIndex) % weak.length]);
     for (const k of order) {
-      if (items.some((it) => byId[it.exId].targets.includes(k))) continue;
+      if (items.some((it) => it.part === 'main' && covers(byId[it.exId], k))) continue;
       const swapKey = `${phaseKey}:${key}:w`;
       let ex = athlete.swaps?.[swapKey] ? byId[athlete.swaps[swapKey]] : null;
-      if (!ex || used.has(ex.id) || !ex.targets.includes(k) || !eq.has(ex.eq)) ex = pick(null, athlete, phaseKey, block, used, [k], (e) => e.targets.includes(k));
+      if (!ex || used.has(ex.id) || !ex.targets.includes(k) || !eq.has(ex.eq)) {
+        ex = pick(null, athlete, phaseKey, block, used, [k], (e) => covers(e, k) && e.level <= athlete.level + 1)
+          || pick(null, athlete, phaseKey, block, used, [k], (e) => e.targets.includes(k));
+      }
       if (!ex) continue;
       // vor das Dehnen am Ende
       const cool = items.findIndex((it) => it.part === 'cool');
@@ -298,9 +378,17 @@ export const QUICK_TYPES = {
     tip: 'Kurz und sauber statt lang und müde: Technik geht vor Gewicht, 2–3 Wiederholungen Reserve.' },
   rumpf: { label: 'Rumpf', title: 'Rumpf & Hüfte',
     tip: 'Bauch fest, Rücken neutral. Lieber kürzer halten als mit durchhängender Hüfte.' },
+  studio: { label: 'Studio', title: 'Studio',
+    tip: 'Aufbau nach P.A.R.R. mit Langhantel und Geräten, Dosierung der aktuellen Phase. Vorher 5–10 min locker einfahren; Gewicht so wählen, dass 1–2 Wiederholungen Reserve bleiben.' },
 };
 export const QUICK_WHEN = { lauf: 'Nach Laufen', rad: 'Nach Rad', schwimmen: 'Nach Schwimmen', frei: 'Einfach so' };
 export const QUICK_MINUTES = [5, 10, 15, 20];
+export const STUDIO_MINUTES = [30, 45, 60, 75, 90];
+export const quickMinutes = (type) => (type === 'studio' ? STUDIO_MINUTES : QUICK_MINUTES);
+
+// Studio: erst schwere Grundübungen, dann Ergänzung; die Liste wird so weit abgearbeitet, wie die Zeit reicht
+const STUDIO_ORDER = ['squat', 'pull', 'hinge', 'push', 'single_leg', 'calf', 'core_anti_ext', 'shoulder', 'core_lat',
+  'hip', 'core_rot', 'single_leg', 'pull', 'hinge', 'squat', 'shoulder', 'core_anti_ext', 'calf', 'push', 'core_lat'];
 
 // Bewegungsmuster für Kraft/Rumpf je Anlass, der Reihe nach (wird bei Bedarf wiederholt)
 const QUICK_PATTERNS = {
@@ -331,15 +419,74 @@ export function quickDose(ex, type, phaseKey, athlete) {
     if (ex.type === 'time') d.time = type === 'dehnen' && ex.pattern === 'mob_stretch' ? 45 : 40; else d.reps = 8;
     return d;
   }
+  // Studio: volle Dosierung der Phase wie im Plan
+  if (type === 'studio') return prescribe(ex, phaseKey, athlete);
   // Kraft/Rumpf: Dosierung der aktuellen Phase, aber höchstens 2 Sätze und kurze Pausen
   const p = prescribe(ex, phaseKey, athlete);
   return { ...p, sets: Math.min(p.sets, 2), rest: Math.min(p.rest, ex.cat === 'kraft' ? 60 : 30) };
 }
 
+// Studio-Einheit nach P.A.R.R. mit frei wählbarer Dauer (30–90 min)
+function buildStudio(athlete, phaseKey, when, minutes, seed, weak) {
+  const ath = { ...athlete, equipment: [...new Set([...(athlete.equipment || []), 'gym'])] };
+  const used = new Set();
+  const items = [];
+  const total = () => items.reduce((s, it) => s + itemSeconds(it), 0);
+  const item = (ex, part, extra = {}) => ({ slot: `q${items.length}`, part, exId: ex.id, ...extra });
+  const mob = (pattern, part, n, out) => {
+    for (let j = 0; j < n; j++) {
+      const ex = pick(pattern, ath, phaseKey, seed * n + j, used, weak);
+      if (!ex) break;
+      used.add(ex.id);
+      out.push(item(ex, part, { anyMob: true, ...quickDose(ex, 'studio', phaseKey, ath) }));
+    }
+  };
+  // Prepare
+  mob('mob_dyn', 'warm', minutes >= 60 ? 3 : 2, items);
+  // Activate
+  for (const ex of pickActivation(ath, minutes <= 30 ? 1 : 2, used, weak, seed, seed, [])) {
+    items.push(item(ex, 'act', { act: true, ...actDose(ex) }));
+  }
+  // Recover schon jetzt auswählen, damit seine Zeit reserviert ist
+  const cool = [];
+  mob('mob_stretch', 'cool', minutes <= 30 ? 1 : minutes >= 75 ? 3 : 2, cool);
+  const budget = minutes * 60 - cool.reduce((s, it) => s + itemSeconds(it), 0);
+  // Reinforce: Sprünge nur ausgeruht (nicht nach dem Ausdauertraining) und nur in Phasen mit Sprungkraft
+  const plyo = when === 'frei' && Object.values(TEMPLATES[phaseKey]).flat().includes('plyo');
+  const order = [...(plyo ? ['plyo'] : []), ...STUDIO_ORDER];
+  const tryAdd = (ex) => {
+    if (!ex || used.has(ex.id)) return;
+    const it = item(ex, 'main', prescribe(ex, phaseKey, ath));
+    // Die erste Kraftübung immer, danach nur, was noch in die Zeit passt
+    if (items.some((x) => x.part === 'main') && total() + itemSeconds(it) > budget + 60) return;
+    used.add(ex.id);
+    items.push(it);
+  };
+  order.forEach((pattern, k) => {
+    // Nach den Grundübungen die Schlüsselübungen für noch offene Schwachstellen
+    if (k === (plyo ? 5 : 4)) {
+      for (const w of weak) {
+        if (items.some((it) => it.part === 'main' && covers(byId[it.exId], w))) continue;
+        tryAdd(pick(null, ath, phaseKey, seed, used, [w], (e) => e.cat !== 'mobility' && covers(e, w) && e.level <= ath.level + 1));
+      }
+    }
+    tryAdd(pick(pattern, ath, phaseKey, seed + k, used, weak));
+  });
+  items.push(...cool.map((it, j) => ({ ...it, slot: `q${items.length + j}` })));
+  return { items, equipment: ath.equipment };
+}
+
 export function buildQuick(athlete, { type = 'dehnen', when = 'frei', minutes = 10, seed = 0 } = {}, today = new Date()) {
+  if (!QUICK_TYPES[type]) type = 'dehnen';
+  // Dauer passend zur Art (Studio 30–90 min, sonst 5–20 min)
+  if (!quickMinutes(type).includes(minutes)) minutes = type === 'studio' ? 60 : 10;
   const phaseKey = phaseFor(athlete, today).key;
   const eq = availableEq(athlete);
   const weak = weakSpots(athlete).map((w) => w.key);
+  if (type === 'studio') {
+    const st = buildStudio(athlete, phaseKey, when, minutes, seed, weak);
+    return { quick: { type, when, minutes, seed }, key: 'Q', title: 'Quick · Studio', phaseKey, items: st.items, equipment: st.equipment };
+  }
   const target = minutes * 60;
   const items = [];
   const used = new Set();

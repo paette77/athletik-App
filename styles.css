@@ -267,6 +267,27 @@ textarea { min-height: 70px; resize: vertical; }
   padding: 1px 8px; border-radius: 999px;
 }
 .weak-inline { color: var(--weak); }
+.evidence { margin: 0 0 12px; }
+.evidence ul { margin: 4px 0 0; padding-left: 18px; }
+.evidence li { margin: 2px 0; overflow-wrap: anywhere; }
+.ev-dots { color: var(--accent); letter-spacing: 1px; }
+/* Einklappbare Kästen im Plan (Phase, Schwachstellen): zu = eine kompakte Zeile */
+.fold { padding: 10px 14px; }
+.fold > summary { list-style: none; display: flex; justify-content: space-between; align-items: center; gap: 8px; cursor: pointer; }
+.fold > summary::-webkit-details-marker { display: none; }
+.fold-sum { min-width: 0; flex: 1; }
+.fold-sum .badge { margin-left: 4px; }
+.fold-sum .weak-count { color: var(--weak); border-color: color-mix(in srgb, var(--weak) 40%, transparent); }
+.fold-preview { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+.fold[open] .fold-preview { display: none; }
+#phaseCard[open] .fold-preview { display: block; }
+.fold .link { color: var(--accent); font-weight: 600; transition: transform .2s; }
+.fold[open] .link { transform: rotate(180deg); }
+.fold-note { padding: 10px 14px; }
+.fold-note p { margin: 0; }
+.weak-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.weak-chips .weak-tag { margin: 0; }
+.weak-tests { margin: 8px 0 0; padding-left: 18px; }
 .weak-list { list-style: none; padding: 0; margin: 10px 0; }
 .weak-list li { display: flex; flex-direction: column; padding: 6px 0; border-top: 1px solid var(--line); }
 .weak-list li:first-child { border-top: 0; }

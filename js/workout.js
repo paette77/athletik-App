@@ -1,6 +1,6 @@
 // Workout-Begleiter: führt Schritt für Schritt durch eine Einheit.
-import { byId, EQUIPMENT, WEAK_SPOTS } from './data.js';
-import { slotAlternatives, prescribe, quickDose, isoWeek, PHASES, weakSpots, weakMatches, BLOCKS } from './plan.js';
+import { byId, EQUIPMENT, WEAK_SPOTS, EVIDENCE_LEVELS } from './data.js';
+import { slotAlternatives, prescribe, actDose, quickDose, isoWeek, PHASES, weakSpots, weakMatches, blockLabel } from './plan.js';
 import { mountAnim } from './anim.js';
 import * as store from './store.js';
 
@@ -38,7 +38,7 @@ async function keepAwake(on) {
 
 export function startWorkout(athlete, session, onDone) {
   wo = {
-    athlete, onDone, phaseKey: session.phaseKey, key: session.key, equipment: session.equipment,
+    athlete, onDone, phaseKey: session.phaseKey, key: session.key, equipment: session.equipment || athlete.equipment,
     quick: session.quick || null, title: session.title || `Einheit ${session.key}`,
     items: session.items.map((it) => ({ ...it })),
     results: session.items.map((it) => ({ exId: it.exId, sets: [] })),
@@ -190,14 +190,15 @@ function renderWork() {
   }
   const weak = weakMatches(ex, weakSpots(wo.athlete).map((w) => w.key));
   return `${header()}
-    ${it.part && new Set(wo.items.map((x) => x.part)).size > 1 ? `<div class="wo-part">${esc(BLOCKS[it.part])}</div>` : ''}
+    ${it.part && new Set(wo.items.map((x) => x.part)).size > 1 ? `<div class="wo-part">${esc(blockLabel(it.part, wo.items))}</div>` : ''}
     <div class="wo-name">${esc(ex.name)}</div>
     ${weak.length ? `<div class="weak-tag" style="margin:0 0 6px">★ Arbeitet an deiner Schwachstelle: ${weak.map((k) => esc(WEAK_SPOTS[k])).join(', ')}</div>` : ''}
     <div class="anim-box wo-anim" data-ex="${ex.id}"></div>
     <div class="wo-target">Satz ${wo.set + 1} von ${it.sets} · ${targetText(it, ex)} · Pause ${it.rest} s</div>
     ${setDots()}
     ${wo.showCue
-      ? `<div class="cue"><p>${esc(ex.cue)}</p><p class="muted small" style="margin:0">${esc(ex.why)}</p></div>`
+      ? `<div class="cue"><p>${esc(ex.cue)}</p><p class="muted small" style="margin:0">${esc(ex.why)}</p>
+        ${ex.evidence ? `<p class="muted small" style="margin:6px 0 0">Evidenz: <span class="ev-dots ev-${ex.evidence.g}">${'●'.repeat(ex.evidence.g)}${'○'.repeat(3 - ex.evidence.g)}</span> ${EVIDENCE_LEVELS[ex.evidence.g]} – ${esc(ex.evidence.note)}</p>` : ''}</div>`
       : `<button class="btn ghost" data-act="cue" style="align-self:flex-start;margin:-6px 0 6px -10px">Ausführung anzeigen</button>`}
     ${body}`;
 }
@@ -236,7 +237,7 @@ function renderSwap() {
   const alts = slotAlternatives(cur(), wo.athlete, wo.equipment, wo.items.map((x) => x.exId));
   return `${header()}
     <div class="wo-name">Übung tauschen</div>
-    <p class="muted">Statt <b>${esc(curEx().name)}</b> – ${cur().anyMob ? 'andere Mobility- und Dehnübungen' : cur().weakKey ? 'arbeitet an derselben Schwachstelle' : 'gleiches Bewegungsmuster'}, passend zu deiner Ausrüstung.${wo.quick ? '' : ' Der Tausch gilt auch für künftige Einheiten.'}</p>
+    <p class="muted">Statt <b>${esc(curEx().name)}</b> – ${cur().anyMob ? 'andere Mobility- und Dehnübungen' : cur().act ? 'andere Aktivierungsübung' : cur().weakKey ? 'arbeitet an derselben Schwachstelle' : 'gleiches Bewegungsmuster'}, passend zu deiner Ausrüstung.${wo.quick ? '' : ' Der Tausch gilt auch für künftige Einheiten.'}</p>
     <div class="swaplist">${alts.length ? alts.map((a) => `<button data-act="swapTo" data-id="${a.id}"><b>${esc(a.name)}</b><br><span class="muted small">${esc(EQUIPMENT[a.eq])} · Stufe ${a.level}</span></button>`).join('') : '<p class="muted">Keine Alternative mit deiner Ausrüstung.</p>'}</div>
     <div class="wo-actions"><button class="btn block secondary" data-act="swapCancel">Zurück</button></div>`;
 }
@@ -317,7 +318,8 @@ function onClick(e) {
     case 'swapCancel': wo.mode = 'work'; render(); break;
     case 'swapTo': {
       const ex = byId[b.dataset.id];
-      const dose = wo.quick ? { ...quickDose(ex, wo.quick.type, wo.phaseKey, wo.athlete), sets: it.sets } : prescribe(ex, wo.phaseKey, wo.athlete);
+      const dose = it.act ? actDose(ex)
+        : wo.quick ? { ...quickDose(ex, wo.quick.type, wo.phaseKey, wo.athlete), sets: it.sets } : prescribe(ex, wo.phaseKey, wo.athlete);
       wo.items[wo.i] = { ...it, exId: ex.id, ...dose };
       wo.results[wo.i] = { exId: ex.id, sets: [] };
       wo.set = 0;

@@ -62,6 +62,9 @@ export const EXERCISES = [
   { id: 'hip_thrust_bb', name: 'Hip Thrust mit Langhantel', pattern: 'hinge', cat: 'kraft', eq: 'gym', level: 2, type: 'reps', focus: ['rad', 'lauf'],
     cue: 'Schulterblätter auf der Bank, Langhantel mit Polster auf der Hüfte. Füße so aufstellen, dass die Schienbeine oben senkrecht stehen. Becken hochdrücken bis zur Linie, Gesäß 1 s anspannen, kontrolliert absenken.',
     why: 'Das Gesäß lässt sich hier am schwersten belasten – mehr Kraft für Tritt und Laufabdruck, ohne den Rücken zu belasten.' },
+  { id: 'nordic', name: 'Nordic Hamstring Curl', pattern: 'hinge', cat: 'kraft', eq: 'koerper', level: 2, type: 'reps', maxReps: 6, focus: ['lauf'],
+    cue: 'Kniend, Fersen unter einem Sofa verhaken oder von einem Partner halten lassen. Körper von Knie bis Kopf gerade, langsam nach vorn sinken lassen und so lange wie möglich bremsen, mit den Händen abfangen. Mit den Händen abdrücken und zurück. Wenige, saubere Wiederholungen.',
+    why: 'Exzentrische Kraft der Oberschenkelrückseite – in Studien halbiert sie Zerrungen der Beinbeuger.' },
 
   // ---------- Einbeinig ----------
   { id: 'split_squat', name: 'Split Squat', pattern: 'single_leg', cat: 'kraft', eq: 'koerper', level: 1, type: 'reps', perSide: true, focus: ['lauf', 'rad'],
@@ -96,6 +99,9 @@ export const EXERCISES = [
   { id: 'calf_machine', name: 'Wadenheben an der Maschine', pattern: 'calf', cat: 'kraft', eq: 'gym', level: 1, type: 'reps', focus: ['lauf'],
     cue: 'Schultern unter die Polster (oder Langhantel auf dem oberen Rücken), Fußballen auf der Kante. Ferse tief absenken, dann ganz hoch auf die Ballen. 1 s hoch, 2–3 s runter, Knie fast gestreckt.',
     why: 'Waden und Achillessehne mit schwerem Gewicht – macht die Sehne belastbarer und den Laufschritt ökonomischer.' },
+  { id: 'sl_balance', name: 'Einbeinstand mit Fußgewölbe', pattern: 'foot', cat: 'stabi', eq: 'koerper', level: 1, type: 'time', perSide: true, focus: ['lauf'],
+    cue: 'Barfuß auf einem Bein, Knie leicht gebeugt. Fußgewölbe aktiv aufbauen: Ballen und Ferse bleiben am Boden, Zehen lang, das Gewölbe zieht sich nach oben („kurzer Fuß“). Becken waagerecht halten. Schwerer: Augen schließen oder auf einem Kissen stehen.',
+    why: 'Kräftigt die kleinen Fußmuskeln und schult das Gleichgewicht – beides senkt nachweislich Laufverletzungen und Umknicken.' },
 
   // ---------- Hüftstabilität ----------
   { id: 'clamshell', name: 'Clamshell mit Band', pattern: 'hip', cat: 'stabi', eq: 'band', level: 1, type: 'reps', perSide: true, focus: ['lauf', 'rad'],
@@ -107,8 +113,8 @@ export const EXERCISES = [
   { id: 'side_leg', name: 'Seitliches Beinheben', pattern: 'hip', cat: 'stabi', eq: 'koerper', level: 1, type: 'reps', perSide: true, focus: ['lauf'],
     cue: 'Seitlage, unteres Bein gebeugt. Oberes Bein gestreckt, Zehen leicht nach unten, bis knapp über Hüfthöhe heben.',
     why: 'Hüftabduktoren ohne Hilfsmittel.' },
-  { id: 'copenhagen', name: 'Copenhagen Plank', pattern: 'hip', cat: 'stabi', eq: 'koerper', level: 2, type: 'time', perSide: true, focus: ['lauf'],
-    cue: 'Seitstütz, oberes Bein liegt auf einer Bank (Knie für leichter, Fuß für schwerer), unteres Bein hängt frei oder wird angehoben.',
+  { id: 'copenhagen', name: 'Copenhagen Plank', pattern: 'hip', cat: 'stabi', eq: 'koerper', level: 1, type: 'time', perSide: true, focus: ['lauf'],
+    cue: 'Seitstütz, oberes Bein liegt auf einer Bank, unteres Bein hängt frei oder wird angehoben. Einsteiger: Knie auf der Bank (kurzer Hebel), Fortgeschrittene: Fuß auf der Bank.',
     why: 'Adduktoren (Innenseite Oberschenkel) – schützt vor Leistenproblemen.' },
   { id: 'cable_abduction', name: 'Seitliches Beinheben am Kabelzug', pattern: 'hip', cat: 'stabi', eq: 'gym', level: 1, type: 'reps', perSide: true, focus: ['lauf', 'rad'],
     cue: 'Manschette am äußeren Fußgelenk, Kabel kommt von unten vom anderen Bein. Mit der Hand am Gerät festhalten, aufrecht stehen. Bein gestreckt zur Seite führen, Becken bleibt waagerecht, langsam zurück. Alternativ: Abduktoren-Maschine im Sitzen.',
@@ -272,21 +278,150 @@ export const WEAK_SPOTS = {
 
 const TARGETS = {
   achilles: ['calf_sl', 'soleus', 'calf_weighted', 'calf_machine', 'pogo', 'ankle_mob', 'skip', 'calf_stretch'],
-  knie: ['step_up', 'split_squat', 'split_squat_kh', 'bulgarian', 'pistol_box', 'goblet', 'leg_press', 'monster_walk', 'clamshell', 'sl_rdl'],
+  // Knie: Hüft- plus Kniekräftigung wirkt bei Kniescheibenschmerz besser als Knie allein (Cochrane 2015)
+  knie: ['step_up', 'split_squat', 'split_squat_kh', 'bulgarian', 'pistol_box', 'goblet', 'leg_press', 'monster_walk', 'clamshell', 'side_leg', 'cable_abduction', 'sl_rdl', 'sl_balance'],
   huefte: ['clamshell', 'monster_walk', 'side_leg', 'cable_abduction', 'sl_rdl', 'step_up', 'glute_bridge', 'hip_thrust', 'hip_thrust_bb', 'side_plank', 'bulgarian'],
   ruecken: ['glute_bridge', 'hip_thrust', 'hip_thrust_bb', 'rdl', 'bird_dog', 'dead_bug', 'side_plank', 'pallof', 'suitcase', 'hip_flexor', 'cat_cow', 'child_pose'],
   schulter: ['external_rot', 'pull_apart', 'ytw', 'face_pull', 'band_dislocate', 'row_kh', 'cable_row', 'band_pulldown', 'band_row', 'inverted_row', 'pushup', 'chest_stretch', 'side_stretch'],
   nacken: ['pull_apart', 'ytw', 'face_pull', 'open_book', 'row_kh', 'cable_row', 'band_row', 'inverted_row', 'wgs', 'cat_cow', 'chest_stretch'],
   rumpf: ['plank', 'dead_bug', 'hollow', 'ab_wheel', 'side_plank', 'suitcase', 'bird_dog', 'pallof'],
-  beinbeuger: ['rdl', 'bb_rdl', 'sl_rdl', 'trapbar', 'glute_bridge', 'hip_thrust', 'hip_thrust_bb', 'wgs', 'ham_stretch', 'leg_swing'],
+  beinbeuger: ['nordic', 'rdl', 'bb_rdl', 'sl_rdl', 'trapbar', 'glute_bridge', 'hip_thrust', 'hip_thrust_bb', 'wgs', 'ham_stretch', 'leg_swing'],
   leiste: ['copenhagen', 'goblet', 'wgs', 'monster_walk', 'deep_squat'],
   beweglichkeit: ['hip_flexor', 'pigeon', 'wgs', 'open_book', 'ankle_mob', 'deep_squat', 'leg_swing', 'ham_stretch', 'quad_stretch'],
-  balance: ['sl_rdl', 'pistol_box', 'step_up', 'sl_hop', 'pogo', 'calf_sl'],
+  balance: ['sl_balance', 'sl_rdl', 'pistol_box', 'step_up', 'sl_hop', 'pogo', 'calf_sl'],
 };
 for (const e of EXERCISES) e.targets = Object.keys(TARGETS).filter((k) => TARGETS[k].includes(e.id));
 
+// Aktivierungsübungen für den P.A.R.R.-Aufbau (alle Plan-Einheiten): leicht, gezielt,
+// machen Gesäß, Fuß, Schulterblatt und Rumpf vor dem Kräftigen „wach“. region: unten / oben
+const ACTIVATION = {
+  clamshell: 'unten', side_leg: 'unten', monster_walk: 'unten', glute_bridge: 'unten', sl_balance: 'unten',
+  ytw: 'oben', pull_apart: 'oben', external_rot: 'oben', dead_bug: 'oben', bird_dog: 'oben',
+};
+for (const e of EXERCISES) if (ACTIVATION[e.id]) { e.act = true; e.region = ACTIVATION[e.id]; }
+
+// ---------------------------------------------------------------- Evidenz
+// Quellen (PubMed, DOI). Ausführliche Tabelle in EVIDENZ.md.
+export const SOURCES = {
+  llanos24: { cite: 'Llanos-Lagos et al. 2024, Sports Med – Krafttraining und Laufökonomie (Metaanalyse)', doi: '10.1007/s40279-023-01978-y' },
+  llanos24b: { cite: 'Llanos-Lagos et al. 2024, Sports Med – Krafttrainingsmethoden und Laufleistung (Metaanalyse)', doi: '10.1007/s40279-024-02018-z' },
+  blagrove18: { cite: 'Blagrove et al. 2018, Sports Med – Krafttraining und Leistungsfaktoren im Laufen (Review)', doi: '10.1007/s40279-017-0835-7' },
+  ronnestad14: { cite: 'Rønnestad & Mujika 2014, Scand J Med Sci Sports – Krafttraining für Lauf und Rad (Review)', doi: '10.1111/sms.12104' },
+  ronnestad10: { cite: 'Rønnestad et al. 2010, Eur J Appl Physiol – Krafterhalt mit 1 Einheit/Woche in der Saison', doi: '10.1007/s00421-010-1622-4' },
+  balsalobre16: { cite: 'Balsalobre-Fernández et al. 2016, J Strength Cond Res – Krafttraining und Laufökonomie (Metaanalyse)', doi: '10.1519/JSC.0000000000001316' },
+  lauersen14: { cite: 'Lauersen et al. 2014, Br J Sports Med – Verletzungsprävention: Kraft, Propriozeption, Dehnen (Metaanalyse)', doi: '10.1136/bjsports-2013-092538' },
+  vandyk19: { cite: 'van Dyk et al. 2019, Br J Sports Med – Nordic Hamstring halbiert Zerrungen (Metaanalyse)', doi: '10.1136/bjsports-2018-100045' },
+  haroy19: { cite: 'Harøy et al. 2019, Br J Sports Med – Copenhagen-Programm gegen Leistenprobleme (RCT)', doi: '10.1136/bjsports-2017-098937' },
+  taddei20: { cite: 'Taddei et al. 2020, Am J Sports Med – Fußkräftigung senkt Laufverletzungen (RCT)', doi: '10.1177/0363546520969205' },
+  heijden15: { cite: 'van der Heijden et al. 2015, Cochrane – Training bei Kniescheibenschmerz', doi: '10.1002/14651858.CD010387.pub2' },
+  andersson17: { cite: 'Andersson et al. 2017, Br J Sports Med – Schulter-Präventionsprogramm (RCT)', doi: '10.1136/bjsports-2016-096226' },
+  yoma22: { cite: 'Yoma et al. 2022, J Sport Rehabil – Schulterprävention bei Schwimmern', doi: '10.1123/jsr.2021-0403' },
+  behm16: { cite: 'Behm et al. 2016, Appl Physiol Nutr Metab – Dehnen: Beweglichkeit, Leistung, Verletzungen (Review)', doi: '10.1139/apnm-2015-0235' },
+  thorborg17: { cite: 'Thorborg et al. 2017, Br J Sports Med – Aufwärmprogramm FIFA 11+ senkt Verletzungen (Metaanalyse)', doi: '10.1136/bjsports-2016-097066' },
+  mcgowan15: { cite: 'McGowan et al. 2015, Sports Med – Aufwärmstrategien (Review)', doi: '10.1007/s40279-015-0376-x' },
+  beyer15: { cite: 'Beyer et al. 2015, Am J Sports Med – Schweres langsames Wadentraining bei Achillessehnenbeschwerden (RCT)', doi: '10.1177/0363546515584760' },
+  distefano09: { cite: 'Distefano et al. 2009, J Orthop Sports Phys Ther – Gesäßaktivität verschiedener Übungen (EMG)', doi: '10.2519/jospt.2009.2796' },
+  hubscher10: { cite: 'Hübscher et al. 2010, Med Sci Sports Exerc – Gleichgewichts- und neuromuskuläres Training (Review)', doi: '10.1249/MSS.0b013e3181b88d37' },
+  crowley17: { cite: 'Crowley et al. 2017, Sports Med – Krafttraining und Schwimmleistung (Review)', doi: '10.1007/s40279-017-0730-2' },
+  hayden21: { cite: 'Hayden et al. 2021, Cochrane – Übungstherapie bei chronischem Rückenschmerz', doi: '10.1002/14651858.CD009790.pub2' },
+  etxebarria19: { cite: 'Etxebarria et al. 2019, Sports – Training und Belastbarkeit im Triathlon (Review)', doi: '10.3390/sports7050101' },
+};
+
+// g: 3 = stark (genau diese Übung bzw. Trainingsform in Metaanalysen/RCTs mit Verletzungs- oder
+// Leistungsendpunkt), 2 = moderat (Übungsart belegt, Übung ist typischer Vertreter),
+// 1 = begrenzt (Muskelaktivität, Kurzzeiteffekte oder Expertenkonsens)
+const EVIDENCE = {
+  // Kniebeuge
+  squat_bw: [2, 'Beinkraft verbessert die Laufökonomie; ohne Zusatzgewicht eher Kraftausdauer – der größte Effekt kommt von schweren Lasten.', ['llanos24', 'blagrove18']],
+  goblet: [2, 'Beinkrafttraining verbessert Laufökonomie und senkt Überlastungsverletzungen; schwer genug nur mit passendem Gewicht.', ['llanos24', 'lauersen14']],
+  back_squat: [3, 'Schwere Kniebeugen (3–4 × 4–8) verbessern Laufökonomie und Radleistung ohne nennenswerten Muskelzuwachs.', ['ronnestad14', 'balsalobre16', 'llanos24']],
+  leg_press: [3, 'Teil der schweren Programme, mit denen Radfahrer in Studien Leistung und Effizienz steigerten.', ['ronnestad14', 'ronnestad10']],
+  jump_squat: [2, 'Sprungtraining verbessert die Laufökonomie, besonders kombiniert mit schwerem Krafttraining.', ['llanos24b', 'blagrove18']],
+  // Hüftstreckung
+  glute_bridge: [2, 'Krafttraining senkt Verletzungen, Übungstherapie hilft bei Rückenschmerz; für Trainierte als Kraftreiz eher leicht – gut zum Aktivieren.', ['lauersen14', 'hayden21']],
+  rdl: [2, 'Schwere Hüftstreckung gehört zu den Programmen, die Laufökonomie verbessern und Verletzungen senken.', ['llanos24', 'lauersen14']],
+  hip_thrust: [2, 'Schwere Gesäßarbeit für Abdruck und Tritt; als Übungsart belegt, Einzelstudien zur Ausdauerleistung fehlen.', ['llanos24', 'lauersen14']],
+  trapbar: [2, 'Schweres Mehrgelenktraining verbessert Laufökonomie und Kraft am Rad.', ['ronnestad14', 'balsalobre16']],
+  bb_rdl: [2, 'Schwere Hüftstreckung gehört zu den Programmen, die Laufökonomie verbessern und Verletzungen senken.', ['llanos24', 'lauersen14']],
+  hip_thrust_bb: [2, 'Schwere Gesäßarbeit für Abdruck und Tritt; als Übungsart belegt.', ['llanos24', 'lauersen14']],
+  nordic: [3, 'Programme mit Nordic Hamstring Curls halbieren Zerrungen der Oberschenkelrückseite – schon wenige Wiederholungen pro Woche reichen.', ['vandyk19']],
+  // Einbeinig
+  split_squat: [2, 'Bein- und Hüftkräftigung senkt Verletzungen und hilft bei Kniescheibenschmerz.', ['lauersen14', 'heijden15']],
+  step_up: [2, 'Bein- und Hüftkräftigung senkt Verletzungen und hilft bei Kniescheibenschmerz.', ['lauersen14', 'heijden15']],
+  bulgarian: [2, 'Einbeinige Kraft unter Last; Bein- und Hüftkräftigung ist bei Knieproblemen wirksam.', ['lauersen14', 'heijden15']],
+  split_squat_kh: [2, 'Bein- und Hüftkräftigung senkt Verletzungen und hilft bei Kniescheibenschmerz.', ['lauersen14', 'heijden15']],
+  sl_rdl: [2, 'Verbindet Kraft der Beinrückseite mit Gleichgewicht – beides senkt Verletzungen.', ['lauersen14', 'hubscher10']],
+  pistol_box: [2, 'Einbeinige Kraft und Kniekontrolle; Hüft- plus Kniekräftigung ist bei Knieproblemen wirksam.', ['heijden15', 'hubscher10']],
+  // Wade
+  calf_sl: [2, 'Wadenkraft schützt die Achillessehne; langsame, schwere Ausführung wirkt bei Sehnenbeschwerden.', ['beyer15', 'lauersen14']],
+  soleus: [2, 'Der Schollenmuskel trägt beim Laufen die größte Last; gebeugtes Wadenheben war Teil des wirksamen Sehnenprogramms.', ['beyer15']],
+  calf_weighted: [2, 'Schweres, langsames Wadenheben macht die Achillessehne belastbarer.', ['beyer15', 'ronnestad14']],
+  calf_machine: [2, 'Schweres, langsames Wadenheben an Geräten war das Studienprogramm bei Achillessehnenbeschwerden.', ['beyer15']],
+  sl_balance: [3, 'Fußmuskeltraining senkte Laufverletzungen im RCT, Gleichgewichtstraining senkt Umknicken deutlich.', ['taddei20', 'hubscher10']],
+  // Hüftstabilität
+  clamshell: [2, 'Teil wirksamer Hüftprogramme bei Knieschmerz; mittlere Gesäßaktivität – ideal zum Aktivieren.', ['heijden15', 'distefano09']],
+  monster_walk: [2, 'Hohe Aktivität des mittleren Gesäßmuskels; Hüftkräftigung hilft bei Knieschmerz.', ['distefano09', 'heijden15']],
+  side_leg: [2, 'Höchste Aktivität des mittleren Gesäßmuskels im EMG-Vergleich; Hüftkräftigung hilft bei Knieschmerz.', ['distefano09', 'heijden15']],
+  copenhagen: [3, 'Das Copenhagen-Programm senkte Leistenprobleme im RCT um rund 40 %.', ['haroy19']],
+  cable_abduction: [2, 'Seitliches Beinheben aktiviert den mittleren Gesäßmuskel am stärksten; am Kabel gut steigerbar.', ['distefano09', 'heijden15']],
+  // Zug
+  band_pulldown: [2, 'Schwimmnahes Zugtraining; an Land trainierte Zugkraft hängt mit Schwimmtempo zusammen, die Übertragung ist moderat.', ['crowley17']],
+  inverted_row: [2, 'Kräftigt die Schulterblattmuskeln, die in Präventionsprogrammen Schulterschmerz bei Schwimmern senken.', ['yoma22', 'crowley17']],
+  row_kh: [2, 'Kräftigt die Schulterblattmuskeln, die in Präventionsprogrammen Schulterschmerz bei Schwimmern senken.', ['yoma22', 'crowley17']],
+  pullup: [2, 'Zugkraft hängt mit Schwimmleistung zusammen; die Übertragung von Landtraining ist moderat.', ['crowley17']],
+  lat_pulldown: [2, 'Zugkraft hängt mit Schwimmleistung zusammen; die Übertragung von Landtraining ist moderat.', ['crowley17']],
+  band_row: [2, 'Kräftigt die Schulterblattmuskeln, die in Präventionsprogrammen Schulterschmerz bei Schwimmern senken.', ['yoma22']],
+  cable_row: [2, 'Kräftigt die Schulterblattmuskeln, die in Präventionsprogrammen Schulterschmerz bei Schwimmern senken.', ['yoma22', 'crowley17']],
+  // Druck
+  pushup: [1, 'Für Schwimmen wenig spezifisch; dient dem Gleichgewicht der Schultermuskeln und der Schulterblattkontrolle.', ['crowley17', 'lauersen14']],
+  kh_press: [1, 'Für Schwimmen wenig spezifisch; Ausgleich zu den Zugübungen.', ['crowley17']],
+  bench_press: [1, 'Für Schwimmen wenig spezifisch; Ausgleich zu den Zugübungen.', ['crowley17']],
+  chest_press: [1, 'Für Schwimmen wenig spezifisch; Ausgleich zu den Zugübungen.', ['crowley17']],
+  // Schulter
+  external_rot: [3, 'Außenrotation ist Kern der Programme, die Schulterprobleme bei Überkopfsportlern und Schwimmern senken.', ['andersson17', 'yoma22']],
+  pull_apart: [2, 'Kräftigt die Schulterblattmuskeln – Teil wirksamer Schulterprävention bei Schwimmern.', ['yoma22']],
+  ytw: [2, 'Schulterblattkontrolle und Außenrotation – Bausteine wirksamer Schulterprävention.', ['andersson17', 'yoma22']],
+  face_pull: [2, 'Außenrotation plus Schulterblattmuskeln – Bausteine wirksamer Schulterprävention.', ['andersson17', 'yoma22']],
+  // Rumpf
+  plank: [2, 'Übungstherapie mit Rumpfarbeit hilft bei Rückenschmerz; ein direkter Leistungseffekt im Ausdauersport ist kaum belegt.', ['hayden21']],
+  dead_bug: [2, 'Klassische Übung der Rückentherapie; trainiert die Rumpfspannung bei bewegten Armen und Beinen.', ['hayden21']],
+  hollow: [1, 'Rumpfspannung für die Wasserlage; eigene Studien fehlen.', ['hayden21']],
+  ab_wheel: [1, 'Sehr hohe Bauchmuskelaktivität; Studien zum Ausdauersport fehlen.', ['hayden21']],
+  side_plank: [2, 'Rumpf- und seitliche Hüftmuskulatur; Teil vieler wirksamer Rücken- und Präventionsprogramme.', ['hayden21', 'thorborg17']],
+  suitcase: [1, 'Seitliche Rumpfstabilität unter Last; eigene Studien fehlen.', ['hayden21']],
+  bird_dog: [2, 'Klassische Übung der Rückentherapie mit wenig Wirbelsäulenbelastung.', ['hayden21']],
+  pallof: [1, 'Rotationsstabilität; eigene Studien fehlen.', ['hayden21']],
+  // Sprungkraft
+  pogo: [2, 'Sprungtraining verbessert Laufökonomie und Steifigkeit von Sehne und Wade.', ['llanos24b', 'blagrove18']],
+  skip: [1, 'Lauf-ABC für Technik und Koordination; kaum eigene Studien.', ['blagrove18']],
+  lunge_jump: [2, 'Sprungtraining verbessert Laufökonomie, besonders zusammen mit Krafttraining.', ['llanos24b', 'blagrove18']],
+  sl_hop: [2, 'Einbeiniges Sprung- und Landetraining verbessert Laufökonomie und Kniekontrolle.', ['llanos24b', 'hubscher10']],
+  // Mobility zum Aufwärmen
+  hip_flexor: [1, 'Statisches Dehnen bringt Beweglichkeit, schützt aber nicht vor Verletzungen.', ['behm16', 'lauersen14']],
+  open_book: [1, 'Dynamische Mobility für die Brustwirbelsäule; kurzfristig mehr Beweglichkeit, eigene Studien fehlen.', ['behm16']],
+  ankle_mob: [1, 'Kurzfristig mehr Beweglichkeit im Sprunggelenk; eigene Studien fehlen.', ['behm16']],
+  wgs: [2, 'Dynamisches Aufwärmen verbessert die Leistung leicht; strukturierte Aufwärmprogramme senken Verletzungen.', ['behm16', 'thorborg17']],
+  band_dislocate: [1, 'Dynamische Schulter-Mobility zum Aufwärmen; eigene Studien fehlen.', ['mcgowan15']],
+  cat_cow: [1, 'Sanfte Wirbelsäulen-Mobility; Teil vieler Rückenprogramme.', ['hayden21']],
+  leg_swing: [2, 'Dynamisches Dehnen im Aufwärmen verbessert die Leistung leicht.', ['behm16', 'mcgowan15']],
+  deep_squat: [1, 'Beweglichkeit in Hüfte und Sprunggelenk; eigene Studien fehlen.', ['behm16']],
+  // Dehnen zum Abschluss
+  pigeon: [1, 'Statisches Dehnen bringt Beweglichkeit, schützt aber nicht vor Verletzungen.', ['behm16', 'lauersen14']],
+  ham_stretch: [1, 'Statisches Dehnen bringt Beweglichkeit, schützt aber nicht vor Zerrungen – dafür Nordic Curls.', ['behm16', 'lauersen14']],
+  calf_stretch: [1, 'Statisches Dehnen bringt Beweglichkeit, schützt aber nicht vor Verletzungen.', ['behm16', 'lauersen14']],
+  child_pose: [1, 'Entspannung und Beweglichkeit für Rücken und Latissimus; eigene Studien fehlen.', ['behm16']],
+  quad_stretch: [1, 'Statisches Dehnen bringt Beweglichkeit, schützt aber nicht vor Verletzungen.', ['behm16', 'lauersen14']],
+  chest_stretch: [2, 'Brustdehnung war Teil des Programms, das Schulterschmerz bei Schwimmern senkte.', ['yoma22', 'behm16']],
+  side_stretch: [1, 'Beweglichkeit für Latissimus und Überkopfposition; eigene Studien fehlen.', ['behm16']],
+};
+export const EVIDENCE_LEVELS = { 3: 'stark', 2: 'moderat', 1: 'begrenzt' };
+for (const e of EXERCISES) {
+  const ev = EVIDENCE[e.id];
+  if (ev) e.evidence = { g: ev[0], note: ev[1], src: ev[2] };
+}
+
 export const PATTERNS = {
-  squat: 'Kniebeuge', hinge: 'Hüftstreckung', single_leg: 'Einbeinig', calf: 'Wade/Achillessehne',
+  squat: 'Kniebeuge', hinge: 'Hüftstreckung', single_leg: 'Einbeinig', calf: 'Wade/Achillessehne', foot: 'Fuß & Gleichgewicht',
   hip: 'Hüftstabilität', pull: 'Zug', push: 'Druck', shoulder: 'Schulter',
   core_anti_ext: 'Rumpf vorn', core_lat: 'Rumpf seitlich', core_rot: 'Rumpf Rotation',
   plyo: 'Sprungkraft', mob_dyn: 'Mobility zum Aufwärmen', mob_stretch: 'Dehnen zum Abschluss',

@@ -1,6 +1,6 @@
-import { EXERCISES, byId, EQUIPMENT, CATEGORIES, DISCIPLINES, LEVELS, TESTS, PATTERNS, WEAK_SPOTS } from './data.js';
-import { PHASES, PHASE_WINDOWS, buildWeek, estimateMinutes, isoWeek, parseDate, eqSet, weakSpots, weakMatches, slotAlternatives, BLOCKS,
-  buildQuick, quickDose, QUICK_TYPES, QUICK_WHEN, QUICK_MINUTES } from './plan.js';
+import { EXERCISES, byId, EQUIPMENT, CATEGORIES, DISCIPLINES, LEVELS, TESTS, PATTERNS, WEAK_SPOTS, SOURCES, EVIDENCE_LEVELS } from './data.js';
+import { PHASES, PHASE_WINDOWS, buildWeek, estimateMinutes, isoWeek, parseDate, eqSet, weakSpots, weakMatches, slotAlternatives, blockLabel,
+  buildQuick, quickDose, quickMinutes, actDose, QUICK_TYPES, QUICK_WHEN } from './plan.js';
 import { mountAnim } from './anim.js';
 import { lineChart, barChart } from './charts.js';
 import { startWorkout } from './workout.js';
@@ -9,6 +9,16 @@ import * as store from './store.js';
 const $ = (s, el = document) => el.querySelector(s);
 const view = $('#view');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// Kleine Ansichts-Einstellungen (z. B. Kasten aufgeklappt), getrennt von den Athletendaten
+const uiGet = (k) => { try { return localStorage.getItem('athletik.ui.' + k); } catch { return null; } };
+const uiSet = (k, v) => { try { localStorage.setItem('athletik.ui.' + k, v); } catch { /* egal */ } };
+// Evidenz einer Übung: Stufe als Punkte, kurze Einordnung, Quellen mit DOI-Link
+const evidenceHtml = (e) => {
+  const ev = e.evidence;
+  if (!ev) return '';
+  return `<div class="evidence"><p style="margin:0"><b>Evidenz:</b> <span class="ev-dots ev-${ev.g}" aria-hidden="true">${'●'.repeat(ev.g)}${'○'.repeat(3 - ev.g)}</span> ${EVIDENCE_LEVELS[ev.g]} – ${esc(ev.note)}</p>
+    <ul class="small muted">${ev.src.map((k) => SOURCES[k]).filter(Boolean).map((s) => `<li>${esc(s.cite)} · <a href="https://doi.org/${esc(s.doi)}" target="_blank" rel="noopener">DOI ${esc(s.doi)}</a></li>`).join('')}</ul></div>`;
+};
 const fmtDate = (d, opts = { day: '2-digit', month: '2-digit', year: 'numeric' }) => new Date(d).toLocaleDateString('de-DE', opts);
 const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const initials = (n) => n.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('') || '?';
@@ -78,7 +88,7 @@ function renderPlan(a, sub) {
   let taperNote = '';
   if (wk.phase.key === 'taper' && a.raceDate) {
     const last = parseDate(a.raceDate); last.setDate(last.getDate() - 6);
-    taperNote = `<p class="small"><b>Letzte Krafteinheit bis ${fmtDate(last, { weekday: 'long', day: '2-digit', month: '2-digit' })}.</b></p>`;
+    taperNote = `<p class="small"><b>Letzte Krafteinheit bis ${fmtDate(last, { weekday: 'long', day: '2-digit', month: '2-digit' })}</b></p>`;
   }
 
   const weak = weakSpots(a);
@@ -114,14 +124,14 @@ function renderPlan(a, sub) {
       <ul class="exlist">${s.items.map((it, j) => {
         const ex = byId[it.exId];
         const dose = it.time ? `${it.sets} × ${it.time} s` : `${it.sets} × ${it.reps}`;
-        const head = it.part && it.part !== s.items[j - 1]?.part ? `<li class="part-head">${esc(BLOCKS[it.part])}</li>` : '';
+        const head = it.part && it.part !== s.items[j - 1]?.part ? `<li class="part-head">${esc(blockLabel(it.part, s.items))}</li>` : '';
         const isOpen = openSwap === `${idx}:${j}`;
         const swapped = a.swaps?.[it.swapKey] === it.exId;
         let panel = '';
         if (isOpen) {
           const alts = slotAlternatives(it, a, s.equipment, s.items.map((x) => x.exId));
           panel = `<li class="swap-panel"><div>
-            <p class="small muted" style="margin:0 0 6px">Statt <b>${esc(ex.name)}</b> – ${it.weakKey ? 'arbeitet an derselben Schwachstelle' : 'gleiches Bewegungsmuster'}. Gilt auch für die nächsten Wochen.</p>
+            <p class="small muted" style="margin:0 0 6px">Statt <b>${esc(ex.name)}</b> – ${it.act ? 'andere Aktivierungsübung' : it.weakKey ? 'arbeitet an derselben Schwachstelle' : 'gleiches Bewegungsmuster'}. Gilt auch für die nächsten Wochen.</p>
             ${alts.length ? alts.map((x) => `<button class="swap-opt" data-swapto="${idx}:${j}" data-id="${x.id}"><b>${esc(x.name)}</b>${weakTag(x)}<span class="small muted">${esc(EQUIPMENT[x.eq])} · Stufe ${x.level}</span></button>`).join('')
               : '<p class="small muted" style="margin:0">Keine Alternative mit der Ausrüstung dieser Einheit. Tipp: oben „Ausrüstung ändern“.</p>'}
             ${swapped ? `<button class="btn ghost small" data-swapreset="${idx}:${j}">Zurück zum Vorschlag</button>` : ''}
@@ -138,26 +148,34 @@ function renderPlan(a, sub) {
   const recent = a.logs.slice(-4).reverse();
 
   view.innerHTML = `
-    <div class="card">
-      <div class="spread"><span class="phase-pill" style="--pc:${ph.color}">${esc(ph.name)}</span>
-        <span class="badge">KW ${wk.week.slice(-2)}</span></div>
-      ${wk.phase.days != null ? `<p style="margin:8px 0 0"><b>${countdownText(a, wk.phase.days)}</b> <span class="muted small">${a.raceDate ? '· ' + fmtDate(a.raceDate) : ''}</span></p>` : ''}
+    <details class="card fold" id="phaseCard" ${uiGet('phaseOpen') === '1' ? 'open' : ''}>
+      <summary>
+        <span class="fold-sum"><span class="phase-pill" style="--pc:${ph.color}">${esc(ph.short)}</span> <span class="badge">KW ${wk.week.slice(-2)}</span>
+          <span class="fold-preview small muted">${wk.phase.days != null ? `${countdownText(a, wk.phase.days)}${a.raceDate ? ' · ' + fmtDate(a.raceDate) : ''}` : 'Kein Rennziel – Grundlage als Standard'}</span></span>
+        <span class="small link" aria-hidden="true">▾</span>
+      </summary>
+      <p style="margin:10px 0 0"><b>${esc(ph.name)}</b></p>
       ${timeline(a, wk.phase.days)}
       <p style="margin-top:12px">${esc(ph.desc)}</p>
       <p class="small muted" style="margin:0"><b>Intensität:</b> ${esc(ph.intensity)}</p>
-      ${taperNote}
       ${wk.phase.note ? `<p class="small" style="margin:8px 0 0">${esc(wk.phase.note)} <a href="#/athleten/${a.id}">Rennziel eintragen</a></p>` : ''}
-    </div>
+    </details>
+    ${taperNote ? `<div class="card fold-note">${taperNote}</div>` : ''}
 
-    ${weak.length ? `<div class="card">
-      <div class="spread"><h3 style="margin:0">Deine Schwachstellen</h3><a class="small" href="#/athleten/${a.id}">ändern</a></div>
-      <ul class="weak-list">${weak.map((w) => `<li><b>★ ${esc(w.label)}</b><span class="small muted">${w.sources.map(esc).join(' · ')}</span></li>`).join('')}</ul>
-      <p class="small muted" style="margin:0">Übungen mit ★ arbeiten gezielt daran; jede Einheit enthält mindestens eine davon. Bei akuten Schmerzen erst ärztlich abklären und nur schmerzfrei trainieren.</p>
-    </div>` : `<p class="small muted">Tipp: Trag im <a href="#/athleten/${a.id}">Profil</a> deine Schwachstellen ein oder mach die <a href="#/fortschritt">Athletik-Tests</a> – dann bekommt jede Einheit gezielte Übungen dafür.</p>`}
+    ${weak.length ? `<details class="card fold" id="weakCard" ${uiGet('weakOpen') === '1' ? 'open' : ''}>
+      <summary>
+        <span class="fold-sum"><b>Deine Schwachstellen</b> <span class="badge weak-count">${weak.length}</span>
+          <span class="fold-preview small muted">${weak.map((w) => esc(w.label)).join(' · ')}</span></span>
+        <span class="small link" aria-hidden="true">▾</span>
+      </summary>
+      <div class="weak-chips">${weak.map((w) => `<span class="weak-tag">★ ${esc(w.label)}</span>`).join('')}</div>
+      ${weak.some((w) => w.sources.some((s) => s !== 'Profil')) ? `<ul class="weak-tests small muted">${weak.flatMap((w) => w.sources.filter((s) => s !== 'Profil')).map((s) => `<li>${esc(s)}</li>`).join('')}</ul>` : ''}
+      <p class="small muted" style="margin:8px 0 0">Übungen mit ★ arbeiten gezielt daran; jede Einheit enthält mindestens eine davon. Bei akuten Schmerzen erst ärztlich abklären und nur schmerzfrei trainieren. <a href="#/athleten/${a.id}">Ändern</a></p>
+    </details>` : `<p class="small muted">Tipp: Trag im <a href="#/athleten/${a.id}">Profil</a> deine Schwachstellen ein oder mach die <a href="#/fortschritt">Athletik-Tests</a> – dann bekommt jede Einheit gezielte Übungen dafür.</p>`}
 
     <a class="card quick-card" href="#/plan/quick">
       <span class="quick-icon" aria-hidden="true">⚡</span>
-      <span><b>Quick Session</b><br><span class="small muted">Kurz dehnen, mobilisieren oder Kraft – nach dem Training oder einfach so, 5–20 min.</span></span>
+      <span><b>Quick Session</b><br><span class="small muted">Kurz dehnen, mobilisieren, Kraft oder Studio – nach dem Training oder einfach so, 5–90 min.</span></span>
       <span class="quick-go" aria-hidden="true">›</span>
     </a>
 
@@ -186,6 +204,9 @@ function renderPlan(a, sub) {
   view.querySelectorAll('[data-swap]').forEach((b) => {
     b.onclick = () => { openSwap = openSwap === b.dataset.swap ? null : b.dataset.swap; renderPlan(a); };
   });
+  // Schwachstellen-Kasten: auf- oder zugeklappt merken (nur dieses Gerät)
+  $('#weakCard')?.addEventListener('toggle', (ev) => uiSet('weakOpen', ev.target.open ? '1' : '0'));
+  $('#phaseCard')?.addEventListener('toggle', (ev) => uiSet('phaseOpen', ev.target.open ? '1' : '0'));
   view.querySelectorAll('[data-swapto]').forEach((b) => {
     b.onclick = () => {
       a.swaps ||= {};
@@ -248,15 +269,15 @@ function renderQuick(a) {
     const ex = byId[it.exId];
     const amount = it.time ? `${it.time} s` : `${it.reps}`;
     const dose = `${it.sets > 1 ? `${it.sets} × ` : ''}${amount}${ex.perSide ? ' /Seite' : ''}`;
-    const head = multiPart && it.part !== s.items[j - 1]?.part ? `<li class="part-head">${esc(BLOCKS[it.part])}</li>` : '';
+    const head = multiPart && it.part !== s.items[j - 1]?.part ? `<li class="part-head">${esc(blockLabel(it.part, s.items))}</li>` : '';
     const m = weakMatches(ex, weakKeys);
     const tag = m.length ? `<span class="weak-tag">★ ${m.map((k) => esc(WEAK_SPOTS[k])).join(', ')}</span>` : '';
     const isOpen = quick.openSwap === j;
     let panel = '';
     if (isOpen) {
-      const alts = slotAlternatives(it, a, a.equipment, s.items.map((x) => x.exId));
+      const alts = slotAlternatives(it, a, s.equipment || a.equipment, s.items.map((x) => x.exId));
       panel = `<li class="swap-panel"><div>
-        <p class="small muted" style="margin:0 0 6px">Statt <b>${esc(ex.name)}</b> – ${it.anyMob ? 'andere Mobility- und Dehnübungen' : 'gleiches Bewegungsmuster'}.</p>
+        <p class="small muted" style="margin:0 0 6px">Statt <b>${esc(ex.name)}</b> – ${it.act ? 'andere Aktivierungsübung' : it.anyMob ? 'andere Mobility- und Dehnübungen' : 'gleiches Bewegungsmuster'}.</p>
         ${alts.length ? alts.map((x) => `<button class="swap-opt" data-qswapto="${j}" data-id="${x.id}"><b>${esc(x.name)}</b><span class="small muted">${esc(EQUIPMENT[x.eq])}${x.cat === 'mobility' ? ` · ${esc(PATTERNS[x.pattern])}` : ` · Stufe ${x.level}`}</span></button>`).join('')
           : '<p class="small muted" style="margin:0">Keine Alternative mit deiner Ausrüstung.</p>'}
       </div></li>`;
@@ -272,7 +293,7 @@ function renderQuick(a) {
     <div class="card">
       <div class="field"><span class="small muted" style="font-weight:600">Was möchtest du machen?</span>${seg('qtype', Object.fromEntries(Object.entries(QUICK_TYPES).map(([k, v]) => [k, v.label])), o.type)}</div>
       <div class="field" style="margin-top:12px"><span class="small muted" style="font-weight:600">Wann?</span>${seg('qwhen', QUICK_WHEN, o.when)}</div>
-      <div class="field" style="margin-top:12px"><span class="small muted" style="font-weight:600">Dauer</span>${seg('qmin', Object.fromEntries(QUICK_MINUTES.map((m) => [m, `${m} min`])), o.minutes)}</div>
+      <div class="field" style="margin-top:12px"><span class="small muted" style="font-weight:600">Dauer</span>${seg('qmin', Object.fromEntries(quickMinutes(o.type).map((m) => [m, `${m} min`])), o.minutes)}</div>
     </div>
 
     <div class="card session">
@@ -281,7 +302,7 @@ function renderQuick(a) {
           <div><h3 style="margin:0">${esc(s.title)}</h3>
           <div class="small muted">ca. ${estimateMinutes(s)} min · ${s.items.length} Übungen${{ lauf: ' · nach dem Laufen', rad: ' · nach dem Radfahren', schwimmen: ' · nach dem Schwimmen' }[o.when] || ''}</div></div></div>
       </div>
-      <p class="small muted" style="margin:8px 0 0">${esc(QUICK_TYPES[o.type].tip)}${(o.type === 'kraft' || o.type === 'rumpf') ? ` · 🏋 ${esc(eqList)}` : ''}</p>
+      <p class="small muted" style="margin:8px 0 0">${esc(QUICK_TYPES[o.type].tip)}${o.type === 'studio' ? ' · 🏋 Studio' : (o.type === 'kraft' || o.type === 'rumpf') ? ` · 🏋 ${esc(eqList)}` : ''}</p>
       ${s.items.length ? `<ul class="exlist">${list}</ul>` : '<p class="muted">Mit deiner Ausrüstung passt hier leider keine Übung. Ergänze sie im Profil.</p>'}
       <div class="row wrap" style="margin-top:12px">
         <button class="btn block" data-qstart ${s.items.length ? '' : 'disabled'}>Quick Session starten</button>
@@ -295,6 +316,8 @@ function renderQuick(a) {
     r.onchange = () => {
       const key = { qtype: 'type', qwhen: 'when', qmin: 'minutes' }[r.name];
       a.quickPrefs = { ...prefs, [key]: key === 'minutes' ? Number(r.value) : r.value };
+      // Dauer passend zur Art: Studio 30–90 min, sonst 5–20 min
+      if (key === 'type' && !quickMinutes(r.value).includes(a.quickPrefs.minutes)) a.quickPrefs.minutes = r.value === 'studio' ? 60 : 10;
       store.upsertAthlete(a);
       rebuild();
     };
@@ -306,7 +329,7 @@ function renderQuick(a) {
   view.querySelectorAll('[data-qswapto]').forEach((b) => {
     b.onclick = () => {
       const j = Number(b.dataset.qswapto), ex = byId[b.dataset.id], it = s.items[j];
-      s.items[j] = { ...it, anyMob: ex.cat === 'mobility', exId: ex.id, ...quickDose(ex, o.type, s.phaseKey, a), sets: it.sets };
+      s.items[j] = { ...it, anyMob: ex.cat === 'mobility', exId: ex.id, ...(it.act ? actDose(ex) : { ...quickDose(ex, o.type, s.phaseKey, a), sets: it.sets }) };
       quick.openSwap = null; renderQuick(a);
     };
   });
@@ -358,6 +381,7 @@ function renderLibrary(a) {
           <div class="anim-box" aria-label="Animation: ${esc(e.name)}"></div>
           <p><b>Ausführung:</b> ${esc(e.cue)}</p>
           <p><b>Nutzen:</b> ${esc(e.why)}</p>
+          ${evidenceHtml(e)}
           ${e.targets.length ? `<p><b>Hilft bei:</b> ${e.targets.map((k) => mine.includes(k) ? `<b class="weak-inline">★ ${esc(WEAK_SPOTS[k])}</b>` : esc(WEAK_SPOTS[k])).join(', ')}</p>` : ''}
           <p class="small muted" style="margin:0">${esc(EQUIPMENT[e.eq])} · ${e.type === 'time' ? 'auf Zeit' : 'Wiederholungen'}${e.perSide ? ' · pro Seite' : ''}
           ${avail ? '' : ' · <span style="color:var(--warn)">Ausrüstung fehlt im Profil</span>'}</p>
