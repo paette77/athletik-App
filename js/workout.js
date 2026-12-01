@@ -74,10 +74,30 @@ function nextPos() {
   return null;
 }
 
-function goTo(pos) {
+// auto = nach der Pause: Übungen auf Zeit starten ihren Timer direkt (Wiederholungen brauchen eine Eingabe)
+function goTo(pos, auto = false) {
   stopTimer();
   if (!pos) { wo.mode = 'finish'; render(); return; }
   wo.i = pos.i; wo.set = pos.set; wo.mode = 'work'; wo.showCue = false;
+  if (auto && cur().time) startWork();
+  render();
+}
+
+function startWork() {
+  const it = cur(), ex = curEx();
+  const segs = ex.perSide
+    ? [{ label: 'Linke Seite', sec: it.time }, { label: 'Seite wechseln', sec: 5 }, { label: 'Rechte Seite', sec: it.time }]
+    : [{ label: 'Halten', sec: it.time }];
+  startTimer(segs, 'work', () => { beep(2); recordSet({ time: it.time }); });
+}
+
+// Pause-Knopf: hält den laufenden Timer an (Pause zwischen den Sätzen oder Halten)
+function togglePause() {
+  const t = wo.timer; if (!t) return;
+  if (t.paused) {
+    const gap = Date.now() - t.paused;
+    t.end += gap; t.startedAt += gap; t.paused = null;
+  } else t.paused = Date.now();
   render();
 }
 
@@ -87,7 +107,7 @@ function recordSet(entry) {
   if (!pos) { goTo(null); return; }
   wo.pending = pos;
   wo.mode = 'rest';
-  startTimer([{ label: 'Pause', sec: cur().rest }], 'rest', () => { beep(2); goTo(wo.pending); });
+  startTimer([{ label: 'Pause', sec: cur().rest }], 'rest', () => { beep(2); goTo(wo.pending, true); });
   render();
 }
 
@@ -101,7 +121,7 @@ function stopTimer() { clearInterval(tick); tick = null; if (wo) wo.timer = null
 
 function updateClock() {
   const t = wo?.timer; if (!t) return;
-  let left = (t.end - Date.now()) / 1000;
+  let left = ((t.paused || Date.now()) - t.end) / -1000;
   if (left <= 0) {
     if (t.seg + 1 < t.segments.length) {
       t.seg++; t.end = Date.now() + t.segments[t.seg].sec * 1000; beep(1); left = t.segments[t.seg].sec;
@@ -145,11 +165,12 @@ function renderWork() {
   let body;
   if (it.time) {
     const running = wo.timer?.kind === 'work';
-    body = `<div class="clock" id="clock">${mmss(it.time)}</div>
+    body = `<div class="clock${wo.timer?.paused ? ' paused' : ''}" id="clock">${mmss(it.time)}</div>
       <div class="clock-sub" id="clockLabel">${ex.perSide ? 'Erst links, nach dem Ton rechts' : 'Halten'}</div>
       <div class="wo-actions">
         ${running
-          ? `<button class="btn big block secondary" data-act="timeEarly">Vorzeitig beendet</button>`
+          ? `${pauseBtn()}
+             <button class="btn block secondary" data-act="timeEarly">Vorzeitig beendet</button>`
           : `<button class="btn big block" data-act="timeStart">Start</button>
              <button class="btn block secondary" data-act="timeManual">Ohne Timer abhaken</button>`}
         ${links()}
@@ -187,18 +208,27 @@ function links() {
     <button class="btn ghost" data-act="skip">Übung überspringen</button></div>`;
 }
 
+function pauseBtn() {
+  const p = wo.timer?.paused;
+  return `<button class="btn big block ${p ? '' : 'secondary'}" data-act="pause">${p ? '▶ Fortsetzen' : '❚❚ Pause'}</button>`;
+}
+
 function renderRest() {
   const nx = wo.pending, nIt = wo.items[nx.i], nEx = byId[nIt.exId];
+  const paused = !!wo.timer?.paused;
   return `${header()}
     <div class="wo-name">Pause</div>
-    <div class="clock rest" id="clock">${mmss(cur().rest)}</div>
+    <div class="clock rest${paused ? ' paused' : ''}" id="clock">${mmss(cur().rest)}</div>
     <div class="clock-sub" id="clockLabel">Pause</div>
-    <div class="card"><div class="muted small">Als Nächstes</div>
+    <div class="card"><div class="muted small">Als Nächstes${nIt.time ? ' · startet automatisch' : ''}</div>
       <b>${esc(nEx.name)}</b><div class="small">Satz ${nx.set + 1} von ${nIt.sets} · ${targetText(nIt, nEx)}</div>
       ${nx.i !== wo.i ? `<div class="anim-box wo-anim small-anim" data-ex="${nEx.id}"></div>` : ''}</div>
     <div class="wo-actions">
-      <button class="btn big block" data-act="restSkip">Weiter</button>
-      <button class="btn block secondary" data-act="restPlus">+15 s</button>
+      ${pauseBtn()}
+      <div class="grid2">
+        <button class="btn block secondary" data-act="restPlus">+15 s</button>
+        <button class="btn block" data-act="restSkip">Weiter</button>
+      </div>
     </div>`;
 }
 
@@ -266,24 +296,18 @@ function onClick(e) {
       if (document.getElementById('inWeight')) entry.weight = num('inWeight');
       recordSet(entry); break;
     }
-    case 'timeStart': {
-      const ex = curEx();
-      const segs = ex.perSide
-        ? [{ label: 'Linke Seite', sec: it.time }, { label: 'Seite wechseln', sec: 5 }, { label: 'Rechte Seite', sec: it.time }]
-        : [{ label: 'Halten', sec: it.time }];
-      startTimer(segs, 'work', () => { beep(2); recordSet({ time: it.time }); });
-      render(); break;
-    }
+    case 'timeStart': startWork(); render(); break;
+    case 'pause': togglePause(); break;
     case 'timeEarly': {
       const t = wo.timer;
-      const elapsed = Math.round((Date.now() - t.startedAt) / 1000);
+      const elapsed = Math.round(((t.paused || Date.now()) - t.startedAt) / 1000);
       // Bei Übungen pro Seite zählt die Zeit der gerade laufenden Seite
       const per = Math.min(it.time, Math.max(0,
         t.seg === 0 ? elapsed : t.seg === 1 ? it.time : elapsed - it.time - 5));
       stopTimer(); recordSet({ time: per }); break;
     }
     case 'timeManual': recordSet({ time: it.time }); break;
-    case 'restSkip': goTo(wo.pending); break;
+    case 'restSkip': goTo(wo.pending, true); break;
     case 'restPlus': if (wo.timer) wo.timer.end += 15000; updateClock(); break;
     case 'skip': {
       const pos = wo.i + 1 < wo.items.length ? { i: wo.i + 1, set: 0 } : null;

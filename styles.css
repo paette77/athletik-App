@@ -277,11 +277,18 @@ textarea { min-height: 70px; resize: vertical; }
 .anim-box svg { display: block; width: 100%; max-width: 320px; height: auto; margin: 0 auto;
   background: var(--surface-2); border-radius: 12px; }
 /* Muskelfigur: Umriss-Schicht (dunkel, etwas größer) unter der Füll-Schicht */
-.anim-box .body-line > * { fill: var(--body-line); stroke: var(--body-line); stroke-width: 2.6; stroke-linejoin: round; }
+.anim-box .body-line > * { fill: var(--body-line); stroke: var(--body-line); stroke-width: 1.8; stroke-linejoin: round; }
 /* dünne Kontur in Füllfarbe schließt Haarlinien zwischen den Hälften */
 .anim-box .body { fill: var(--body); stroke: var(--body); stroke-width: .7; }
 .anim-box .mus { fill: var(--mus); stroke: var(--mus); stroke-width: .7; }
 .anim-box .mus-st { fill: var(--mus-st); stroke: var(--mus-st); stroke-width: .7; }
+/* Volumen und Muskelkonturen: nur Hell/Dunkel über der jeweiligen Farbe */
+.anim-box .shade { fill: #000; opacity: .13; }
+.anim-box .hl { fill: #fff; opacity: .2; }
+.anim-box .mdef { fill: none; stroke: var(--body-line); stroke-width: .7; stroke-linecap: round; opacity: .45; }
+.anim-box .eye { stroke-width: 1; opacity: .8; }
+.anim-box .hair, .anim-box .shoe { fill: var(--body-line); stroke: var(--body-line); stroke-width: .7; }
+.anim-box .sole { fill: none; stroke: var(--body); stroke-width: .9; stroke-linecap: round; opacity: .7; }
 .anim-box .fig-far { opacity: .5; }
 .anim-box .prop { fill: var(--prop); stroke: none; }
 .anim-box .weight { stroke: var(--body-line); stroke-width: 1.5; }
@@ -319,7 +326,11 @@ textarea { min-height: 70px; resize: vertical; }
   font-size: 4.6rem; font-weight: 800; text-align: center; font-variant-numeric: tabular-nums; letter-spacing: -.02em;
   margin: 18px 0 6px;
 }
-.clock.rest { color: var(--accent); }
+/* Pausen-Countdown in eigener Farbe, angehaltener Timer blinkt gedimmt */
+.clock.rest { color: var(--warn); }
+.clock.paused { opacity: .45; animation: clock-blink 1.4s ease-in-out infinite; }
+@keyframes clock-blink { 50% { opacity: .2; } }
+@media (prefers-reduced-motion: reduce) { .clock.paused { animation: none; } }
 .clock-sub { text-align: center; color: var(--muted); margin-bottom: 18px; }
 .inputs { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 6px 0 16px; }
 .stepper { display: flex; align-items: stretch; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--surface); }

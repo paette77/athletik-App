@@ -36,6 +36,9 @@ export const EXERCISES = [
   { id: 'back_squat', name: 'Kniebeuge mit Langhantel', pattern: 'squat', cat: 'kraft', eq: 'gym', level: 2, type: 'reps', focus: ['rad', 'lauf'],
     cue: 'Stange auf dem oberen Rücken, Rumpf fest. Kontrolliert bis parallel, explosiv hoch. Nur mit sauberer Technik schwer gehen.',
     why: 'Maximalkraft für Beine und Hüfte; verbessert nachweislich die Laufökonomie.' },
+  { id: 'leg_press', name: 'Beinpresse', pattern: 'squat', cat: 'kraft', eq: 'gym', level: 1, type: 'reps', focus: ['rad', 'lauf'],
+    cue: 'Rücken und Becken liegen fest am Polster, Füße hüftbreit mittig auf der Platte. Knie kontrolliert Richtung Brust beugen, bis etwa 90°, dann über die ganze Sohle wegdrücken. Knie oben nicht ganz durchstrecken.',
+    why: 'Schwere Beinkraft ohne Balance- und Rückenlast – ideal, um im Studio sicher Gewicht zu steigern.' },
   { id: 'jump_squat', name: 'Kniebeuge mit Strecksprung', pattern: 'plyo', cat: 'plyo', eq: 'koerper', level: 2, type: 'reps', focus: ['lauf', 'rad'],
     cue: 'Viertel- bis halbe Kniebeuge, explosiv nach oben springen, weich und leise landen, kurz stabilisieren.',
     why: 'Schnellkraft, Landung kontrollieren.' },
@@ -53,6 +56,12 @@ export const EXERCISES = [
   { id: 'trapbar', name: 'Kreuzheben (Trap Bar)', pattern: 'hinge', cat: 'kraft', eq: 'gym', level: 2, type: 'reps', focus: ['rad', 'lauf'],
     cue: 'In der Trap Bar stehen, Hüfte tief, Brust raus. Stange mit gestreckten Armen durch Beinstreckung abheben, oben Hüfte strecken.',
     why: 'Maximalkraft der ganzen hinteren Kette, rückenfreundlicher als klassisches Kreuzheben.' },
+  { id: 'bb_rdl', name: 'Rumänisches Kreuzheben mit Langhantel', pattern: 'hinge', cat: 'kraft', eq: 'gym', level: 2, type: 'reps', focus: ['rad', 'lauf'],
+    cue: 'Stange schulterbreit im Obergriff vor den Oberschenkeln, Knie leicht gebeugt. Hüfte weit nach hinten schieben, Stange gleitet eng an den Beinen nach unten, Rücken bleibt gerade. Bis knapp unter die Knie, dann Hüfte nach vorn strecken.',
+    why: 'Schwere Kraft für Gesäß und Oberschenkelrückseite – stärkt den Abdruck beim Laufen und die Aeroposition.' },
+  { id: 'hip_thrust_bb', name: 'Hip Thrust mit Langhantel', pattern: 'hinge', cat: 'kraft', eq: 'gym', level: 2, type: 'reps', focus: ['rad', 'lauf'],
+    cue: 'Schulterblätter auf der Bank, Langhantel mit Polster auf der Hüfte. Füße so aufstellen, dass die Schienbeine oben senkrecht stehen. Becken hochdrücken bis zur Linie, Gesäß 1 s anspannen, kontrolliert absenken.',
+    why: 'Das Gesäß lässt sich hier am schwersten belasten – mehr Kraft für Tritt und Laufabdruck, ohne den Rücken zu belasten.' },
 
   // ---------- Einbeinig ----------
   { id: 'split_squat', name: 'Split Squat', pattern: 'single_leg', cat: 'kraft', eq: 'koerper', level: 1, type: 'reps', perSide: true, focus: ['lauf', 'rad'],
@@ -64,6 +73,9 @@ export const EXERCISES = [
   { id: 'bulgarian', name: 'Bulgarische Kniebeuge', pattern: 'single_leg', cat: 'kraft', eq: 'kh', level: 2, type: 'reps', perSide: true, focus: ['lauf', 'rad'],
     cue: 'Hinterer Fuß auf der Bank, Hanteln in den Händen. Senkrecht absenken, Druck über die vordere Ferse nach oben.',
     why: 'Eine der wirksamsten Übungen für einbeinige Kraft und Hüftstabilität.' },
+  { id: 'split_squat_kh', name: 'Split Squat mit Kurzhanteln', pattern: 'single_leg', cat: 'kraft', eq: 'kh', level: 1, type: 'reps', perSide: true, focus: ['lauf', 'rad'],
+    cue: 'Schrittstellung, in jeder Hand eine Kurzhantel. Hinteres Knie senkrecht Richtung Boden absenken, vorderes Knie bleibt über dem Fuß, Oberkörper aufrecht. Über die vordere Ferse hochdrücken.',
+    why: 'Einbeinige Kraft mit Zusatzgewicht – einfacher auszubalancieren als die Bulgarische Kniebeuge.' },
   { id: 'sl_rdl', name: 'Einbeiniges Kreuzheben', pattern: 'single_leg', cat: 'kraft', eq: 'kh', level: 2, type: 'reps', perSide: true, focus: ['lauf'],
     cue: 'Auf einem Bein stehen, Hüfte nach hinten, freies Bein nach hinten strecken, Becken bleibt waagerecht. Kontrolliert zurück.',
     why: 'Gleichgewicht, Gesäß und Beinbeuger – beugt Verletzungen der Oberschenkelrückseite vor.' },
@@ -81,6 +93,9 @@ export const EXERCISES = [
   { id: 'calf_weighted', name: 'Wadenheben mit Kurzhantel', pattern: 'calf', cat: 'kraft', eq: 'kh', level: 2, type: 'reps', perSide: true, focus: ['lauf'],
     cue: 'Einbeinig auf einer Stufe, Hantel in der Hand der Trainingsseite. Volle Amplitude, langsam ablassen.',
     why: 'Schwere Wadenkraft – erhöht die Sehnensteifigkeit für einen ökonomischen Laufschritt.' },
+  { id: 'calf_machine', name: 'Wadenheben an der Maschine', pattern: 'calf', cat: 'kraft', eq: 'gym', level: 1, type: 'reps', focus: ['lauf'],
+    cue: 'Schultern unter die Polster (oder Langhantel auf dem oberen Rücken), Fußballen auf der Kante. Ferse tief absenken, dann ganz hoch auf die Ballen. 1 s hoch, 2–3 s runter, Knie fast gestreckt.',
+    why: 'Waden und Achillessehne mit schwerem Gewicht – macht die Sehne belastbarer und den Laufschritt ökonomischer.' },
 
   // ---------- Hüftstabilität ----------
   { id: 'clamshell', name: 'Clamshell mit Band', pattern: 'hip', cat: 'stabi', eq: 'band', level: 1, type: 'reps', perSide: true, focus: ['lauf', 'rad'],
@@ -95,6 +110,9 @@ export const EXERCISES = [
   { id: 'copenhagen', name: 'Copenhagen Plank', pattern: 'hip', cat: 'stabi', eq: 'koerper', level: 2, type: 'time', perSide: true, focus: ['lauf'],
     cue: 'Seitstütz, oberes Bein liegt auf einer Bank (Knie für leichter, Fuß für schwerer), unteres Bein hängt frei oder wird angehoben.',
     why: 'Adduktoren (Innenseite Oberschenkel) – schützt vor Leistenproblemen.' },
+  { id: 'cable_abduction', name: 'Seitliches Beinheben am Kabelzug', pattern: 'hip', cat: 'stabi', eq: 'gym', level: 1, type: 'reps', perSide: true, focus: ['lauf', 'rad'],
+    cue: 'Manschette am äußeren Fußgelenk, Kabel kommt von unten vom anderen Bein. Mit der Hand am Gerät festhalten, aufrecht stehen. Bein gestreckt zur Seite führen, Becken bleibt waagerecht, langsam zurück. Alternativ: Abduktoren-Maschine im Sitzen.',
+    why: 'Kräftigt den mittleren Gesäßmuskel mit genau dosierbarem Gewicht – Knie und Becken bleiben beim Laufen stabil.' },
 
   // ---------- Zug (Schwimmen) ----------
   { id: 'band_pulldown', name: 'Schwimmzug mit Band', pattern: 'pull', cat: 'kraft', eq: 'band', level: 1, type: 'reps', focus: ['schwimmen'],
@@ -115,6 +133,9 @@ export const EXERCISES = [
   { id: 'band_row', name: 'Rudern mit Band', pattern: 'pull', cat: 'kraft', eq: 'band', level: 1, type: 'reps', focus: ['schwimmen'],
     cue: 'Band auf Brusthöhe befestigen (z. B. in der Tür), leicht in die Knie. Ellbogen eng am Körper nach hinten ziehen, Schulterblätter zusammen, langsam zurück.',
     why: 'Oberer Rücken und Latissimus – Rudern ohne Tisch oder Hanteln.' },
+  { id: 'cable_row', name: 'Rudern am Kabelzug (sitzend)', pattern: 'pull', cat: 'kraft', eq: 'gym', level: 1, type: 'reps', focus: ['schwimmen'],
+    cue: 'Aufrecht sitzen, Füße an der Platte, Knie leicht gebeugt. Griff zum Bauch ziehen, Ellbogen eng am Körper, Schulterblätter zusammen. Langsam nach vorn zurückgeben, ohne den Rücken rund zu machen.',
+    why: 'Oberer Rücken und Latissimus mit genau dosierbarem Gewicht – kräftigt die Zugphase beim Schwimmen und hält die Schultern gerade.' },
 
   // ---------- Druck ----------
   { id: 'pushup', name: 'Liegestütz', pattern: 'push', cat: 'kraft', eq: 'koerper', level: 1, type: 'reps', focus: ['schwimmen'],
@@ -123,6 +144,12 @@ export const EXERCISES = [
   { id: 'kh_press', name: 'Kurzhantel-Bankdrücken', pattern: 'push', cat: 'kraft', eq: 'kh', level: 1, type: 'reps', focus: ['schwimmen'],
     cue: 'Rückenlage auf der Bank, Schulterblätter zusammen. Hanteln kontrolliert zur Brust, nach oben drücken.',
     why: 'Druckkraft für Ausgleich zur vielen Zugarbeit.' },
+  { id: 'bench_press', name: 'Bankdrücken mit Langhantel', pattern: 'push', cat: 'kraft', eq: 'gym', level: 2, type: 'reps', focus: ['schwimmen'],
+    cue: 'Rückenlage auf der Bank, Füße fest am Boden, Schulterblätter zusammen. Stange etwas breiter als schulterbreit greifen, kontrolliert zur unteren Brust senken und nach oben drücken. Bei schwerem Gewicht mit Sicherung oder Partner.',
+    why: 'Druckkraft für Brust, Schulter und Trizeps – Ausgleich zur vielen Zugarbeit beim Schwimmen.' },
+  { id: 'chest_press', name: 'Brustpresse an der Maschine', pattern: 'push', cat: 'kraft', eq: 'gym', level: 1, type: 'reps', focus: ['schwimmen'],
+    cue: 'Sitz so einstellen, dass die Griffe auf Brusthöhe sind. Rücken am Polster, Schulterblätter zusammen. Griffe nach vorn drücken, ohne die Ellbogen ganz durchzustrecken, langsam zurück.',
+    why: 'Sichere Druckübung mit festem Bewegungsweg – gut für Einsteiger im Studio.' },
 
   // ---------- Schulter (Prävention) ----------
   { id: 'external_rot', name: 'Außenrotation mit Band', pattern: 'shoulder', cat: 'stabi', eq: 'band', level: 1, type: 'reps', perSide: true, focus: ['schwimmen'],
@@ -134,6 +161,9 @@ export const EXERCISES = [
   { id: 'ytw', name: 'Y-T-W in Bauchlage', pattern: 'shoulder', cat: 'stabi', eq: 'koerper', level: 1, type: 'reps', focus: ['schwimmen'],
     cue: 'Bauchlage, Stirn auf einem Handtuch. Arme nacheinander als Y, T und W abheben, Daumen zeigen nach oben. Je 1 Wiederholung = Y+T+W.',
     why: 'Schulterblattmuskulatur ohne Hilfsmittel.' },
+  { id: 'face_pull', name: 'Face Pull am Kabelzug', pattern: 'shoulder', cat: 'stabi', eq: 'gym', level: 1, type: 'reps', focus: ['schwimmen', 'rad'],
+    cue: 'Seil am Kabelzug auf Stirnhöhe. Seil Richtung Gesicht ziehen, Ellbogen hoch und weit außen, am Ende die Hände nach außen drehen. Kurz halten, langsam zurück. Leichtes Gewicht, saubere Bewegung.',
+    why: 'Hintere Schulter und Rotatorenmanschette – beugt der „Schwimmerschulter“ vor und hält die Haltung in Aeroposition gerade.' },
 
   // ---------- Rumpf ----------
   { id: 'plank', name: 'Unterarmstütz', pattern: 'core_anti_ext', cat: 'rumpf', eq: 'koerper', level: 1, type: 'time', focus: ['schwimmen', 'rad', 'lauf'],
@@ -145,6 +175,9 @@ export const EXERCISES = [
   { id: 'hollow', name: 'Hollow Hold', pattern: 'core_anti_ext', cat: 'rumpf', eq: 'koerper', level: 2, type: 'time', focus: ['schwimmen'],
     cue: 'Rückenlage, unterer Rücken gegen den Boden. Schultern und gestreckte Beine knapp abheben, Arme über den Kopf.',
     why: 'Körperspannung für eine gestreckte Lage im Wasser.' },
+  { id: 'ab_wheel', name: 'Bauchroller (Ab Wheel)', pattern: 'core_anti_ext', cat: 'rumpf', eq: 'gym', level: 2, type: 'reps', focus: ['schwimmen', 'lauf'],
+    cue: 'Kniend, Hände am Rad unter den Schultern. Bauch fest, Becken leicht eingerollt. Rad langsam nach vorn rollen, nur so weit, wie der Rücken nicht durchhängt, mit Bauchkraft zurückziehen.',
+    why: 'Sehr starke Rumpfspannung gegen das Hohlkreuz – für eine stabile Wasserlage und ein ruhiges Becken.' },
   { id: 'side_plank', name: 'Seitstütz', pattern: 'core_lat', cat: 'rumpf', eq: 'koerper', level: 1, type: 'time', perSide: true, focus: ['lauf', 'rad'],
     cue: 'Ellbogen unter der Schulter, Körper eine Linie, Hüfte hoch. Leichter: Knie auf dem Boden.',
     why: 'Seitliche Rumpfmuskeln halten das Becken beim Laufen stabil.' },
@@ -238,14 +271,14 @@ export const WEAK_SPOTS = {
 };
 
 const TARGETS = {
-  achilles: ['calf_sl', 'soleus', 'calf_weighted', 'pogo', 'ankle_mob', 'skip', 'calf_stretch'],
-  knie: ['step_up', 'split_squat', 'bulgarian', 'pistol_box', 'goblet', 'monster_walk', 'clamshell', 'sl_rdl'],
-  huefte: ['clamshell', 'monster_walk', 'side_leg', 'sl_rdl', 'step_up', 'glute_bridge', 'hip_thrust', 'side_plank', 'bulgarian'],
-  ruecken: ['glute_bridge', 'hip_thrust', 'rdl', 'bird_dog', 'dead_bug', 'side_plank', 'pallof', 'suitcase', 'hip_flexor', 'cat_cow', 'child_pose'],
-  schulter: ['external_rot', 'pull_apart', 'ytw', 'band_dislocate', 'row_kh', 'band_pulldown', 'band_row', 'inverted_row', 'pushup', 'chest_stretch', 'side_stretch'],
-  nacken: ['pull_apart', 'ytw', 'open_book', 'row_kh', 'band_row', 'inverted_row', 'wgs', 'cat_cow', 'chest_stretch'],
-  rumpf: ['plank', 'dead_bug', 'hollow', 'side_plank', 'suitcase', 'bird_dog', 'pallof'],
-  beinbeuger: ['rdl', 'sl_rdl', 'trapbar', 'glute_bridge', 'hip_thrust', 'wgs', 'ham_stretch', 'leg_swing'],
+  achilles: ['calf_sl', 'soleus', 'calf_weighted', 'calf_machine', 'pogo', 'ankle_mob', 'skip', 'calf_stretch'],
+  knie: ['step_up', 'split_squat', 'split_squat_kh', 'bulgarian', 'pistol_box', 'goblet', 'leg_press', 'monster_walk', 'clamshell', 'sl_rdl'],
+  huefte: ['clamshell', 'monster_walk', 'side_leg', 'cable_abduction', 'sl_rdl', 'step_up', 'glute_bridge', 'hip_thrust', 'hip_thrust_bb', 'side_plank', 'bulgarian'],
+  ruecken: ['glute_bridge', 'hip_thrust', 'hip_thrust_bb', 'rdl', 'bird_dog', 'dead_bug', 'side_plank', 'pallof', 'suitcase', 'hip_flexor', 'cat_cow', 'child_pose'],
+  schulter: ['external_rot', 'pull_apart', 'ytw', 'face_pull', 'band_dislocate', 'row_kh', 'cable_row', 'band_pulldown', 'band_row', 'inverted_row', 'pushup', 'chest_stretch', 'side_stretch'],
+  nacken: ['pull_apart', 'ytw', 'face_pull', 'open_book', 'row_kh', 'cable_row', 'band_row', 'inverted_row', 'wgs', 'cat_cow', 'chest_stretch'],
+  rumpf: ['plank', 'dead_bug', 'hollow', 'ab_wheel', 'side_plank', 'suitcase', 'bird_dog', 'pallof'],
+  beinbeuger: ['rdl', 'bb_rdl', 'sl_rdl', 'trapbar', 'glute_bridge', 'hip_thrust', 'hip_thrust_bb', 'wgs', 'ham_stretch', 'leg_swing'],
   leiste: ['copenhagen', 'goblet', 'wgs', 'monster_walk', 'deep_squat'],
   beweglichkeit: ['hip_flexor', 'pigeon', 'wgs', 'open_book', 'ankle_mob', 'deep_squat', 'leg_swing', 'ham_stretch', 'quad_stretch'],
   balance: ['sl_rdl', 'pistol_box', 'step_up', 'sl_hop', 'pogo', 'calf_sl'],

@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Figur prüfen</title>
+  <link rel="stylesheet" href="../styles.css">
+  <style>
+    body { padding: 12px; }
+    .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    .anim-box svg { max-width: none; }
+    .grid b { font-size: .8rem; }
+  </style>
+</head>
+<body>
+  <div class="grid" id="grid"></div>
+  <script type="module">
+    import { mountAnim } from '../js/anim.js';
+    // Entwickler-Seite: große Einzelbilder, ?ids=squat_bw:1,pushup:0
+    const qs = new URLSearchParams(location.search);
+    const list = (qs.get('ids') || 'squat_bw:0,squat_bw:1,pushup:0,plank:0,clamshell:0,side_stretch:1').split(',');
+    const grid = document.getElementById('grid');
+    if (qs.get('cols')) grid.style.gridTemplateColumns = `repeat(${qs.get('cols')}, 1fr)`;
+    for (const it of list) {
+      const [id, k] = it.split(':');
+      const c = document.createElement('div');
+      c.innerHTML = `<b>${id} ${k}</b><div class="anim-box"></div>`;
+      grid.append(c);
+      mountAnim(c.querySelector('.anim-box'), id, { key: Number(k || 0), legend: false });
+    }
+  </script>
+</body>
+</html>

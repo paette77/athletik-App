@@ -179,8 +179,11 @@ function pick(pattern, athlete, phaseKey, variant, used, weak = [], filter = (e)
   if (!c.length) c = pool.filter((e) => eq.has(e.eq));
   if (!c.length) return null;
   const heavy = phaseKey === 'kraft' || phaseKey === 'erhalt';
-  const score = (e) => e.level * 2 + (e.eq !== 'koerper' ? 1 : 0) + (heavy && (e.eq === 'gym' || e.eq === 'kh') ? 3 : 0)
-    + (weakMatches(e, weak).length ? 3 : 0);
+  // Im Studio: Langhantel und Geräte zuerst, dann Kurzhanteln/Stange – Band und Körpergewicht nur, wenn nichts anderes passt
+  const studio = eq.has('gym');
+  const eqBonus = (e) => (studio ? { gym: 6, kh: 4, stange: 4 }[e.eq] || 0
+    : (e.eq !== 'koerper' ? 1 : 0) + (heavy && e.eq === 'kh' ? 3 : 0));
+  const score = (e) => e.level * 2 + eqBonus(e) + (weakMatches(e, weak).length ? 3 : 0);
   c.sort((a, b) => score(b) - score(a) || a.id.localeCompare(b.id));
   // Nur die besten Kandidaten rotieren, damit die Einheiten zur Phase passen
   const best = score(c[0]);
