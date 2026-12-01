@@ -198,6 +198,10 @@ main { max-width: 760px; margin: 0 auto; padding: 16px 16px calc(96px + var(--sa
   color: var(--accent); font: inherit; font-size: .82rem; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; cursor: pointer;
 }
 .wt-btn.manual { border-style: solid; border-color: var(--accent); }
+.strava-card .btn { margin-top: 4px; }
+.strava-help ol { margin: 0 0 8px; padding-left: 20px; }
+.strava-help li { margin-bottom: 4px; }
+.strava-text { width: 100%; font: inherit; font-size: .85rem; margin-bottom: 6px; }
 .wt-btn[aria-expanded="true"] { background: var(--surface-2, rgba(127, 127, 127, .14)); }
 .wt-edit { gap: 8px; align-items: stretch; }
 .wt-edit .stepper { flex: 1; max-width: 220px; }

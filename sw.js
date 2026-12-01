@@ -1,8 +1,8 @@
 // Offline-Unterstützung: erst Netz, bei Fehler aus dem Cache (so kommen Updates sofort an).
-const CACHE = 'athletik-v11';
+const CACHE = 'athletik-v12';
 const SHELL = ['./', 'index.html', 'styles.css', 'manifest.json', 'icon.svg',
   'js/app.js', 'js/data.js', 'js/plan.js', 'js/store.js', 'js/charts.js', 'js/workout.js',
-  'js/anim.js', 'js/anims.js'];
+  'js/anim.js', 'js/anims.js', 'js/strava.js'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));

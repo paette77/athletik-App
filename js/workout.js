@@ -3,6 +3,7 @@ import { byId, EQUIPMENT, WEAK_SPOTS, EVIDENCE_LEVELS } from './data.js';
 import { slotAlternatives, prescribe, actDose, quickDose, isoWeek, PHASES, weakSpots, weakMatches, blockLabel } from './plan.js';
 import { mountAnim } from './anim.js';
 import * as store from './store.js';
+import { exportForStrava, stravaHelpHtml } from './strava.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const mmss = (sec) => { sec = Math.max(0, Math.ceil(sec)); return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`; };
@@ -44,7 +45,7 @@ const WO_KEY = 'athletik.workout';
 const WO_MAX_AGE = 48 * 3600e3;
 
 function persist() {
-  if (!wo) return;
+  if (!wo || wo.mode === 'saved') return;
   const { athlete, onDone, timer, ...rest } = wo;
   try { localStorage.setItem(WO_KEY, JSON.stringify({ ...rest, athleteId: athlete.id, savedAt: Date.now() })); } catch (e) { /* voll oder gesperrt */ }
 }
@@ -365,8 +366,27 @@ function renderFinish() {
     </div>`;
 }
 
+// Nach dem Speichern: Zusammenfassung und Export für Strava
+function renderSaved() {
+  const l = wo.savedLog;
+  const info = wo.stravaInfo;
+  return `<div class="wo-top"><span class="muted small">${esc(wo.title)}</span></div>
+    <div class="wo-name">Gespeichert ✓</div>
+    <div class="kpis">
+      <div class="kpi"><b>${l.items.reduce((n, i) => n + i.sets.length, 0)}</b><span>Sätze</span></div>
+      <div class="kpi"><b>${l.items.length}</b><span>Übungen</span></div>
+      <div class="kpi"><b>${l.durationMin}</b><span>Minuten</span></div>
+    </div>
+    <div class="card strava-card">
+      <p style="margin:0 0 8px"><b>Auf Strava teilen</b><br><span class="small muted">Als Krafttraining mit Dauer, die Übungen kommen in die Beschreibung.</span></p>
+      ${info ? stravaHelpHtml(info, esc) : ''}
+      <button class="btn block ${info ? 'secondary' : ''}" data-act="strava">${info ? 'Nochmal exportieren' : 'Für Strava exportieren'}</button>
+    </div>
+    <div class="wo-actions"><button class="btn big block" data-act="done">Fertig</button></div>`;
+}
+
 function render() {
-  const html = { work: renderWork, rest: renderRest, swap: renderSwap, finish: renderFinish }[wo.mode]();
+  const html = { work: renderWork, rest: renderRest, swap: renderSwap, finish: renderFinish, saved: renderSaved }[wo.mode]();
   overlay().innerHTML = `<div class="wo">${html}</div>`;
   persist();
   // Beim Antippen alles markieren, damit man die Zahl direkt überschreibt
@@ -391,7 +411,7 @@ function onClick(e) {
   const act = b.dataset.act;
   // AudioContext braucht eine Nutzeraktion, deshalb hier vorbereiten
   try { audio ||= new (window.AudioContext || window.webkitAudioContext)(); audio.resume?.(); } catch (_) { /* */ }
-  const it = wo.mode !== 'finish' ? cur() : null;
+  const it = wo.mode !== 'finish' && wo.mode !== 'saved' ? cur() : null;
 
   switch (act) {
     case 'inc': case 'dec': {
@@ -451,7 +471,7 @@ function onClick(e) {
       break;
     case 'save': {
       const now = new Date();
-      store.addLog(wo.athlete, {
+      const log = {
         id: store.newId(), date: now.toISOString(), week: isoWeek(now),
         sessionKey: wo.key, phase: wo.phaseKey, phaseName: PHASES[wo.phaseKey].short,
         ...(wo.quick ? { quick: wo.quick.type, title: wo.title } : {}),
@@ -459,8 +479,14 @@ function onClick(e) {
         rpe: Number(document.getElementById('rpe').value),
         note: document.getElementById('note').value.trim(),
         items: wo.results.filter((r) => r.sets.length),
-      });
-      close(); break;
+      };
+      store.addLog(wo.athlete, log);
+      discardPending(); stopTimer(); keepAwake(false);
+      wo.savedLog = log; wo.mode = 'saved'; render(); break;
     }
+    case 'done': close(); break;
+    case 'strava':
+      exportForStrava(wo.savedLog).then((info) => { if (info && wo?.mode === 'saved') { wo.stravaInfo = info; render(); } });
+      break;
   }
 }

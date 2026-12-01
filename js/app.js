@@ -5,6 +5,7 @@ import { mountAnim } from './anim.js';
 import { lineChart, barChart } from './charts.js';
 import { startWorkout, resumeWorkout, pendingWorkout, discardPending, plannedWeight, STEP_UP, fmtNum, parseNum } from './workout.js';
 import * as store from './store.js';
+import { exportForStrava, stravaHelpHtml } from './strava.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const view = $('#view');
@@ -276,7 +277,9 @@ function renderPlan(a, sub) {
 
     ${recent.length ? `<div class="section-title">Zuletzt trainiert</div>
       <div class="card"><ul class="exlist">${recent.map((l) => `<li><span>${fmtDate(l.date, { weekday: 'short', day: '2-digit', month: '2-digit' })} · ${esc(l.title || `Einheit ${l.sessionKey}`)} <span class="muted small">(${esc(l.phaseName || '')})</span></span>
-        <span class="dose">${l.items.reduce((n, i) => n + i.sets.length, 0)} Sätze · RPE ${l.rpe}</span></li>`).join('')}</ul></div>` : ''}
+        <span class="ex-right"><span class="dose">${l.items.reduce((n, i) => n + i.sets.length, 0)} Sätze · RPE ${l.rpe}</span>
+        <button class="wt-btn" data-strava="${esc(l.id)}" title="Für Strava exportieren" aria-label="Einheit vom ${fmtDate(l.date)} für Strava exportieren">Strava</button></span></li>
+        ${stravaInfo?.logId === l.id ? `<li class="swap-panel">${stravaHelpHtml(stravaInfo, esc)}</li>` : ''}`).join('')}</ul></div>` : ''}
   `;
 
   view.querySelectorAll('[data-start]').forEach((b) => {
@@ -291,6 +294,13 @@ function renderPlan(a, sub) {
   });
   $('[data-backup]')?.addEventListener('click', async () => { if (await exportData()) route(); });
   $('[data-snooze]')?.addEventListener('click', () => { store.snoozeBackup(7); route(); });
+  view.querySelectorAll('[data-strava]').forEach((b) => {
+    b.onclick = async () => {
+      const log = a.logs.find((l) => l.id === b.dataset.strava);
+      const info = log && await exportForStrava(log);
+      if (info) { stravaInfo = { ...info, logId: log.id }; renderPlan(a); }
+    };
+  });
 
   // Übungen austauschen
   const slotOf = (ref) => { const [i, j] = ref.split(':').map(Number); return wk.sessions[i].items[j]; };
@@ -342,6 +352,7 @@ function renderPlan(a, sub) {
   });
 }
 let openSetup = null;
+let stravaInfo = null; // Anleitung nach dem Strava-Export (Zuletzt trainiert)
 let openSwap = null; // "Einheit:Übung", deren Tauschliste offen ist
 const EQ_SHORT = { band: 'Band', kh: 'Kurzhanteln', stange: 'Klimmzugstange', gym: 'Studio' };
 
