@@ -82,7 +82,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
   border-bottom: 1px solid var(--line);
 }
 .brand { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 1.1rem; color: var(--accent); }
-.brand svg { width: 24px; height: 24px; }
+/* Triaholic-Logo (Logo_hintereinander.svg, auf den Schriftzug zugeschnitten) in der Textfarbe */
+.brand-logo { display: block; height: 20px; width: auto; aspect-ratio: 2549 / 350; color: var(--text); flex: none; }
 .chip {
   border: 1px solid var(--line); background: var(--surface); border-radius: 999px;
   padding: 6px 12px; font-size: .9rem; cursor: pointer; max-width: 55vw;
