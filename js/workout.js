@@ -6,7 +6,7 @@ import * as store from './store.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const mmss = (sec) => { sec = Math.max(0, Math.ceil(sec)); return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`; };
-const WEIGHTED = new Set(['kh', 'gym', 'stange']);
+export const WEIGHTED = new Set(['kh', 'gym', 'stange']);
 
 let wo = null;
 let tick = null;
@@ -194,21 +194,49 @@ function setDots() {
   return `<div class="setdots">${Array.from({ length: n }, (_, k) => `<span class="${k < d ? 'done' : k === wo.set && wo.mode === 'work' ? 'now' : ''}"></span>`).join('')}</div>`;
 }
 
+// Zahlen mit Komma: type="text" statt "number", weil iOS mit deutscher Tastatur sonst „22,5“ verwirft
+export const fmtNum = (v) => String(Math.round((Number(v) || 0) * 100) / 100).replace('.', ',');
+export const parseNum = (v) => { const n = parseFloat(String(v ?? '').replace(',', '.')); return Number.isFinite(n) && n >= 0 ? n : 0; };
+
 function stepper(id, value, step, label) {
   return `<label><span class="muted small">${label}</span>
     <div class="stepper"><button type="button" data-act="dec" data-for="${id}" data-step="${step}" aria-label="weniger">−</button>
-    <input id="${id}" type="number" inputmode="decimal" value="${value}" min="0" step="${step}">
+    <input id="${id}" type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" value="${fmtNum(value)}">
     <button type="button" data-act="inc" data-for="${id}" data-step="${step}" aria-label="mehr">+</button></div></label>`;
+}
+// Schnellknöpfe für größere Gewichtssprünge
+const BIG_STEP = { gym: 5, stange: 5, kh: 2 };
+function weightChips(eq) {
+  const b = BIG_STEP[eq];
+  return `<div class="wt-chips">${[-2 * b, -b, b, 2 * b].map((d) => `<button type="button" data-act="${d < 0 ? 'dec' : 'inc'}" data-for="inWeight" data-step="${Math.abs(d)}">${d > 0 ? '+' : '−'}${fmtNum(Math.abs(d))}</button>`).join('')}</div>`;
 }
 
 // Doppelte Progression (siehe EVIDENZ.md): erst alle Sätze mit der Ziel-Wiederholungszahl schaffen,
 // dann bei moderater Anstrengung (RPE ≤ 8) das Gewicht erhöhen. Deutlich verfehlt → etwas leichter.
-const STEP_UP = { gym: 2.5, stange: 2.5, kh: 2 };
+export const STEP_UP = { gym: 2.5, stange: 2.5, kh: 2 };
 const kg = (v) => `${Number(v).toLocaleString('de-DE')} kg`;
 
-function progression(it, ex) {
+// Von Hand im Plan eingetragenes Gewicht (athlete.weights[exId] = { kg, at }).
+// Gilt bis zum nächsten gespeicherten Training mit dieser Übung, danach schlägt die App wieder anhand der Sätze vor.
+export function manualWeight(athlete, exId) {
+  const m = athlete.weights?.[exId];
+  if (!m) return null;
+  const last = store.lastItemFor(athlete, exId);
+  return last && last.date > m.at ? null : m.kg;
+}
+
+// Startgewicht für eine Übung: von Hand eingetragen > Steigerungsvorschlag > letztes Gewicht
+export function plannedWeight(athlete, it, ex) {
+  if (!WEIGHTED.has(ex.eq) || it.time) return null;
+  const manual = manualWeight(athlete, ex.id);
+  const prog = progression(athlete, it, ex);
+  const last = store.lastSetFor(athlete, ex.id);
+  return { weight: manual ?? prog?.weight ?? last?.weight ?? null, manual: manual != null, prog };
+}
+
+export function progression(athlete, it, ex) {
   if (it.time || it.act || ex.cat === 'mobility') return null;
-  const last = store.lastItemFor(wo.athlete, ex.id);
+  const last = store.lastItemFor(athlete, ex.id);
   if (!last) return null;
   const reps = last.sets.map((x) => x.reps || 0);
   const allReached = last.sets.length >= it.sets && reps.every((r) => r >= it.reps);
@@ -233,7 +261,8 @@ function renderWork() {
   const it = cur(), ex = curEx();
   const last = store.lastSetFor(wo.athlete, ex.id);
   const prevThis = wo.results[wo.i].sets.at(-1);
-  const prog = progression(it, ex);
+  const pw = plannedWeight(wo.athlete, it, ex);
+  const prog = pw ? pw.prog : progression(wo.athlete, it, ex);
   let body;
   if (it.time) {
     const running = wo.timer?.kind === 'work';
@@ -249,12 +278,14 @@ function renderWork() {
       </div>`;
   } else {
     const reps = prevThis?.reps ?? it.reps;
-    const weight = prevThis?.weight ?? prog?.weight ?? last?.weight ?? 0;
+    const weight = prevThis?.weight ?? pw?.weight ?? 0;
+    const manualHint = pw?.manual && !prevThis ? `<p class="small prog-hint">Dein Gewicht aus dem Plan: <b>${kg(pw.weight)}</b>${prog?.weight != null && prog.weight !== pw.weight ? ` (Vorschlag wäre ${kg(prog.weight)})` : ''}</p>` : '';
     body = `<div class="inputs">
         ${stepper('inReps', reps, 1, 'Wiederholungen')}
         ${WEIGHTED.has(ex.eq) ? stepper('inWeight', weight, ex.eq === 'gym' ? 2.5 : 1, ex.eq === 'stange' ? 'Zusatzgewicht kg' : 'Gewicht kg') : `<div class="muted small" style="align-self:end;padding-bottom:12px">${esc(EQUIPMENT[ex.eq])}</div>`}
       </div>
-      ${prog ? `<p class="small prog-hint">${prog.text}</p>` : last && WEIGHTED.has(ex.eq) ? `<p class="muted small">Letztes Mal: ${last.reps} Wdh. × ${kg(last.weight || 0)}</p>` : ''}
+      ${WEIGHTED.has(ex.eq) ? weightChips(ex.eq) : ''}
+      ${manualHint || (prog ? `<p class="small prog-hint">${prog.text}</p>` : last && WEIGHTED.has(ex.eq) ? `<p class="muted small">Letztes Mal: ${last.reps} Wdh. × ${kg(last.weight || 0)}</p>` : '')}
       <div class="wo-actions">
         <button class="btn big block" data-act="setDone">Satz ${wo.set + 1} geschafft</button>
         ${links()}
@@ -338,6 +369,11 @@ function render() {
   const html = { work: renderWork, rest: renderRest, swap: renderSwap, finish: renderFinish }[wo.mode]();
   overlay().innerHTML = `<div class="wo">${html}</div>`;
   persist();
+  // Beim Antippen alles markieren, damit man die Zahl direkt überschreibt
+  overlay().querySelectorAll('.stepper input').forEach((inp) => {
+    inp.onfocus = () => setTimeout(() => inp.setSelectionRange(0, inp.value.length), 0);
+    inp.onkeydown = (ev) => { if (ev.key === 'Enter') inp.blur(); };
+  });
   const box = overlay().querySelector('.anim-box[data-ex]');
   if (box) mountAnim(box, box.dataset.ex);
   if (wo.mode === 'finish') {
@@ -348,7 +384,7 @@ function render() {
 }
 
 // ---------- Bedienung ----------
-function num(id) { const v = parseFloat(document.getElementById(id)?.value); return Number.isFinite(v) ? v : 0; }
+function num(id) { return parseNum(document.getElementById(id)?.value); }
 
 function onClick(e) {
   const b = e.target.closest('[data-act]'); if (!b || !wo) return;
@@ -361,7 +397,7 @@ function onClick(e) {
     case 'inc': case 'dec': {
       const inp = document.getElementById(b.dataset.for);
       const step = parseFloat(b.dataset.step);
-      inp.value = Math.max(0, Math.round(((parseFloat(inp.value) || 0) + (act === 'inc' ? step : -step)) * 10) / 10);
+      inp.value = fmtNum(Math.max(0, Math.round((parseNum(inp.value) + (act === 'inc' ? step : -step)) * 10) / 10));
       break;
     }
     case 'cue': wo.showCue = true; render(); break;

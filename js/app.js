@@ -3,7 +3,7 @@ import { PHASES, PHASE_WINDOWS, buildWeek, estimateMinutes, isoWeek, parseDate, 
   buildQuick, quickDose, quickMinutes, actDose, QUICK_TYPES, QUICK_WHEN } from './plan.js';
 import { mountAnim } from './anim.js';
 import { lineChart, barChart } from './charts.js';
-import { startWorkout, resumeWorkout, pendingWorkout, discardPending } from './workout.js';
+import { startWorkout, resumeWorkout, pendingWorkout, discardPending, plannedWeight, STEP_UP, fmtNum, parseNum } from './workout.js';
 import * as store from './store.js';
 
 const $ = (s, el = document) => el.querySelector(s);
@@ -81,6 +81,52 @@ function renderWelcome() {
     <div class="card small muted">Tipp: Am iPhone in Safari „Teilen → Zum Home-Bildschirm" – dann startet die App wie eine normale App.</div>`;
 }
 
+// ---------------------------------------------------------------- Gewicht von Hand (Plan, Quick Session)
+let openWt = null; // Übung (Ref), deren Gewichtsfeld offen ist
+// Knopf neben der Dosierung und – wenn offen – Eingabezeile darunter
+function weightUi(a, it, ex, ref) {
+  const pw = plannedWeight(a, it, ex);
+  if (!pw) return { btn: '', panel: '' };
+  const isOpen = openWt === ref;
+  const label = pw.weight != null ? `${fmtNum(pw.weight)} kg` : '+ kg';
+  const btn = `<button class="wt-btn${pw.manual ? ' manual' : ''}" data-wt="${ref}" aria-expanded="${isOpen}" aria-label="Gewicht für ${esc(ex.name)} eintragen" title="Gewicht eintragen">${label}</button>`;
+  if (!isOpen) return { btn, panel: '' };
+  const step = STEP_UP[ex.eq] || 1;
+  const panel = `<li class="swap-panel wt-panel"><div>
+    <p class="small muted" style="margin:0 0 6px">${ex.eq === 'stange' ? 'Zusatzgewicht' : 'Gewicht'} für <b>${esc(ex.name)}</b> beim nächsten Training. Danach schlägt die App wieder anhand deiner Sätze vor.</p>
+    ${pw.prog?.text ? `<p class="small prog-hint" style="margin:0 0 8px">${pw.prog.text}</p>` : ''}
+    <div class="row wt-edit">
+      <div class="stepper"><button type="button" data-wtstep="${-step}" aria-label="weniger">−</button>
+        <input id="wtInput" type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" value="${pw.weight != null ? fmtNum(pw.weight) : ''}" placeholder="kg" aria-label="Gewicht in kg">
+        <button type="button" data-wtstep="${step}" aria-label="mehr">+</button></div>
+      <button class="btn" data-wtsave="${ex.id}">Übernehmen</button>
+    </div>
+    ${pw.manual ? `<button class="btn ghost small" data-wtreset="${ex.id}" style="margin-top:6px">Vorschlag der App verwenden</button>` : ''}
+  </div></li>`;
+  return { btn, panel };
+}
+function bindWeight(a, rerender) {
+  view.querySelectorAll('[data-wt]').forEach((b) => {
+    b.onclick = () => { openWt = openWt === b.dataset.wt ? null : b.dataset.wt; rerender(); if (openWt) $('#wtInput')?.focus(); };
+  });
+  const inp = $('#wtInput');
+  if (!inp) return;
+  inp.onfocus = () => setTimeout(() => inp.setSelectionRange(0, inp.value.length), 0);
+  inp.onkeydown = (ev) => { if (ev.key === 'Enter') $('[data-wtsave]')?.click(); };
+  view.querySelectorAll('[data-wtstep]').forEach((b) => {
+    b.onclick = () => { inp.value = fmtNum(Math.max(0, Math.round((parseNum(inp.value) + Number(b.dataset.wtstep)) * 10) / 10)); };
+  });
+  $('[data-wtsave]').onclick = (ev) => {
+    a.weights ||= {};
+    a.weights[ev.currentTarget.dataset.wtsave] = { kg: parseNum(inp.value), at: new Date().toISOString() };
+    openWt = null; store.upsertAthlete(a); rerender();
+  };
+  $('[data-wtreset]')?.addEventListener('click', (ev) => {
+    delete a.weights[ev.currentTarget.dataset.wtreset];
+    openWt = null; store.upsertAthlete(a); rerender();
+  });
+}
+
 // ---------------------------------------------------------------- Plan
 function timeline(a, days) {
   if (days == null || days < 0) return '';
@@ -152,6 +198,7 @@ function renderPlan(a, sub) {
         const dose = it.time ? `${it.sets} × ${it.time} s` : `${it.sets} × ${it.reps}`;
         const head = it.part && it.part !== s.items[j - 1]?.part ? `<li class="part-head">${esc(blockLabel(it.part, s.items))}</li>` : '';
         const isOpen = openSwap === `${idx}:${j}`;
+        const wt = weightUi(a, it, ex, `p${idx}:${j}`);
         const swapped = a.swaps?.[it.swapKey] === it.exId;
         let panel = '';
         if (isOpen) {
@@ -163,9 +210,9 @@ function renderPlan(a, sub) {
             ${swapped ? `<button class="btn ghost small" data-swapreset="${idx}:${j}">Zurück zum Vorschlag</button>` : ''}
           </div></li>`;
         }
-        return `${head}<li class="${isOpen ? 'open' : ''}"><span>${esc(ex.name)}${weakTag(ex)}</span>
-          <span class="ex-right"><span class="dose">${dose}${ex.perSide ? ' /Seite' : ''}</span>
-          <button class="swap-btn" data-swap="${idx}:${j}" aria-expanded="${isOpen}" aria-label="${esc(ex.name)} austauschen" title="Austauschen">⇄</button></span></li>${panel}`;
+        return `${head}<li class="${isOpen || wt.panel ? 'open' : ''}"><span>${esc(ex.name)}${weakTag(ex)}</span>
+          <span class="ex-right"><span class="dose">${dose}${ex.perSide ? ' /Seite' : ''}</span>${wt.btn}
+          <button class="swap-btn" data-swap="${idx}:${j}" aria-expanded="${isOpen}" aria-label="${esc(ex.name)} austauschen" title="Austauschen">⇄</button></span></li>${wt.panel}${panel}`;
       }).join('')}</ul>
       <button class="btn block ${done ? 'secondary' : ''}" style="margin-top:12px" data-start="${idx}">${done ? 'Nochmal trainieren' : 'Einheit starten'}</button>
     </div>`;
@@ -248,8 +295,9 @@ function renderPlan(a, sub) {
   // Übungen austauschen
   const slotOf = (ref) => { const [i, j] = ref.split(':').map(Number); return wk.sessions[i].items[j]; };
   view.querySelectorAll('[data-swap]').forEach((b) => {
-    b.onclick = () => { openSwap = openSwap === b.dataset.swap ? null : b.dataset.swap; renderPlan(a); };
+    b.onclick = () => { openSwap = openSwap === b.dataset.swap ? null : b.dataset.swap; openWt = null; renderPlan(a); };
   });
+  bindWeight(a, () => { openSwap = null; renderPlan(a); });
   // Schwachstellen-Kasten: auf- oder zugeklappt merken (nur dieses Gerät)
   $('#weakCard')?.addEventListener('toggle', (ev) => uiSet('weakOpen', ev.target.open ? '1' : '0'));
   $('#phaseCard')?.addEventListener('toggle', (ev) => uiSet('phaseOpen', ev.target.open ? '1' : '0'));
@@ -319,6 +367,7 @@ function renderQuick(a) {
     const m = weakMatches(ex, weakKeys);
     const tag = m.length ? `<span class="weak-tag">★ ${m.map((k) => esc(WEAK_SPOTS[k])).join(', ')}</span>` : '';
     const isOpen = quick.openSwap === j;
+    const wt = weightUi(a, it, ex, `q${j}`);
     let panel = '';
     if (isOpen) {
       const alts = slotAlternatives(it, a, s.equipment || a.equipment, s.items.map((x) => x.exId));
@@ -328,9 +377,9 @@ function renderQuick(a) {
           : '<p class="small muted" style="margin:0">Keine Alternative mit deiner Ausrüstung.</p>'}
       </div></li>`;
     }
-    return `${head}<li class="${isOpen ? 'open' : ''}"><span>${esc(ex.name)}${tag}</span>
-      <span class="ex-right"><span class="dose">${dose}</span>
-      <button class="swap-btn" data-qswap="${j}" aria-expanded="${isOpen}" aria-label="${esc(ex.name)} austauschen" title="Austauschen">⇄</button></span></li>${panel}`;
+    return `${head}<li class="${isOpen || wt.panel ? 'open' : ''}"><span>${esc(ex.name)}${tag}</span>
+      <span class="ex-right"><span class="dose">${dose}</span>${wt.btn}
+      <button class="swap-btn" data-qswap="${j}" aria-expanded="${isOpen}" aria-label="${esc(ex.name)} austauschen" title="Austauschen">⇄</button></span></li>${wt.panel}${panel}`;
   }).join('');
 
   view.innerHTML = `
@@ -370,8 +419,9 @@ function renderQuick(a) {
   });
   view.querySelector('[data-qreroll]').onclick = () => { a.quickPrefs = prefs; rebuild(o.seed + 1); };
   view.querySelectorAll('[data-qswap]').forEach((b) => {
-    b.onclick = () => { const j = Number(b.dataset.qswap); quick.openSwap = quick.openSwap === j ? null : j; renderQuick(a); };
+    b.onclick = () => { const j = Number(b.dataset.qswap); quick.openSwap = quick.openSwap === j ? null : j; openWt = null; renderQuick(a); };
   });
+  bindWeight(a, () => { quick.openSwap = null; renderQuick(a); });
   view.querySelectorAll('[data-qswapto]').forEach((b) => {
     b.onclick = () => {
       const j = Number(b.dataset.qswapto), ex = byId[b.dataset.id], it = s.items[j];

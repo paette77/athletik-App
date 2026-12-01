@@ -192,7 +192,17 @@ main { max-width: 760px; margin: 0 auto; padding: 16px 16px calc(96px + var(--sa
   width: 34px; height: 34px; margin: -6px -6px -6px 0; border: 0; border-radius: 10px; background: none;
   color: var(--accent); font-size: 1.05rem; cursor: pointer;
 }
-.swap-btn:hover, .exlist li.open .swap-btn { background: var(--surface-2, rgba(127, 127, 127, .14)); }
+.swap-btn:hover, .swap-btn[aria-expanded="true"] { background: var(--surface-2, rgba(127, 127, 127, .14)); }
+.wt-btn {
+  min-height: 30px; margin: -4px 0; padding: 2px 8px; border: 1px dashed var(--line); border-radius: 9px; background: none;
+  color: var(--accent); font: inherit; font-size: .82rem; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; cursor: pointer;
+}
+.wt-btn.manual { border-style: solid; border-color: var(--accent); }
+.wt-btn[aria-expanded="true"] { background: var(--surface-2, rgba(127, 127, 127, .14)); }
+.wt-edit { gap: 8px; align-items: stretch; }
+.wt-edit .stepper { flex: 1; max-width: 220px; }
+.wt-edit .stepper button { width: 40px; }
+.wt-edit .stepper input { font-size: 1.15rem; padding: 6px 0; }
 .exlist li.swap-panel { display: block; border-top: 0; padding: 2px 0 10px; }
 .swap-opt {
   display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; text-align: left;
@@ -357,6 +367,12 @@ textarea { min-height: 70px; resize: vertical; }
 @media (prefers-reduced-motion: reduce) { .clock.paused { animation: none; } }
 .clock-sub { text-align: center; color: var(--muted); margin-bottom: 18px; }
 .inputs { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 6px 0 16px; }
+.inputs:has(+ .wt-chips) { margin-bottom: 8px; }
+.wt-chips { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; width: calc(50% - 6px); margin: 0 0 14px auto; }
+.wt-chips button {
+  min-height: 34px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface);
+  color: var(--accent); font: inherit; font-size: .82rem; font-weight: 600; cursor: pointer; padding: 0;
+}
 .stepper { display: flex; align-items: stretch; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--surface); }
 .stepper button { width: 44px; border: 0; background: var(--surface-2); font-size: 1.3rem; cursor: pointer; }
 .stepper input { border: 0; border-radius: 0; text-align: center; font-size: 1.3rem; font-weight: 700; min-width: 0; padding: 8px 0; }
