@@ -23,6 +23,7 @@ In der App steht die Stufe mit Quellen (DOI-Link) im Übungsdetail unter „Evid
   - Gleichgewicht → Einbeinstand mit Fußgewölbe und einbeinige Übungen [10][19]
 - **Knie:** Hüft- plus Kniekräftigung wirkt bei Kniescheibenschmerz besser als Knie allein [11]. Darum zählen seitliches Beinheben und Clamshell auch für die Schwachstelle Knie.
 - **Schwimmen:** Zugkraft an Land hängt mit Schwimmtempo zusammen, die Übertragung ist aber moderat [20]. Wichtiger ist die Schulterprävention: Außenrotation, Schulterblattmuskeln, Brustdehnung [13].
+- **Steigern (doppelte Progression):** Der Workout-Begleiter schlägt das Gewicht aus der letzten Einheit mit dieser Übung vor. Wurden alle Sätze mit der Ziel-Wiederholungszahl geschafft und lag die Anstrengung bei höchstens 8 von 10 (etwa 2 Wiederholungen in Reserve), steigt das Gewicht um einen Schritt (Studio/Stange 2,5 kg, Kurzhanteln 2 kg). Alles geschafft, aber anstrengend → Gewicht halten. Deutlich verfehlt (3 oder mehr Wiederholungen zu wenig) → einen Schritt leichter. Das ACSM empfiehlt 2–10 % mehr Last, sobald 1–2 Wiederholungen über dem Ziel möglich sind [23]; die Anstrengungsskala nach Wiederholungen in Reserve ist ein praktikables Maß zur Steuerung [24]. Ohne Gewicht: Hinweis auf langsamere Ausführung oder schwerere Variante.
 - **Rumpf:** Übungstherapie hilft bei Rückenschmerz [21]. Ein direkter Leistungseffekt von Rumpftraining im Ausdauersport ist kaum belegt, deshalb steht Rumpf als Baustein und nicht als Schwerpunkt im Plan.
 
 ## P.A.R.R. – Aufbau jeder Einheit
@@ -43,6 +44,7 @@ Aktivierungsübungen: Clamshell, Seitliches Beinheben, Monster Walk, Glute Bridg
 - Die meisten Studien stammen von Läufern oder Radfahrern, nur wenige von Triathleten [22]. Die Übertragung auf alle drei Disziplinen ist plausibel, aber nicht einzeln geprüft.
 - Viele Einzelübungen (Pallof Press, Suitcase Carry, Hollow Hold, die meisten Mobility-Übungen) haben keine eigenen Studien. Sie bleiben als Abwechslung im Plan, sind aber als „begrenzt“ markiert.
 - Druckübungen (Liegestütz, Bankdrücken) sind für Schwimmen wenig spezifisch und dienen dem Ausgleich.
+- Die Steigerung nutzt die Anstrengung der ganzen Einheit, nicht jedes einzelnen Satzes [24]. Bei leichten Gewichten ist der kleinste Schritt (2–2,5 kg) mehr als die empfohlenen 10 % [23] – dann lieber erst die Wiederholungen steigern.
 
 ## Übungen
 
@@ -143,3 +145,5 @@ Aktivierungsübungen: Clamshell, Seitliches Beinheben, Monster Walk, Glute Bridg
 20. Crowley et al. 2017, Sports Med – Krafttraining und Schwimmleistung (Review). https://doi.org/10.1007/s40279-017-0730-2
 21. Hayden et al. 2021, Cochrane – Übungstherapie bei chronischem Rückenschmerz. https://doi.org/10.1002/14651858.CD009790.pub2
 22. Etxebarria et al. 2019, Sports – Training und Belastbarkeit im Triathlon (Review). https://doi.org/10.3390/sports7050101
+23. American College of Sports Medicine 2009, Med Sci Sports Exerc – Progression im Krafttraining (Position Stand). https://doi.org/10.1249/MSS.0b013e3181915670
+24. Zourdos et al. 2016, J Strength Cond Res – RPE-Skala nach Wiederholungen in Reserve. https://doi.org/10.1519/JSC.0000000000001049

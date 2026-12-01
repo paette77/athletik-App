@@ -45,9 +45,23 @@ export function deleteAthlete(id) {
   save();
 }
 
-export function addLog(athlete, log) { athlete.logs.push(log); save(); }
+export function addLog(athlete, log) {
+  athlete.logs.push(log); save();
+  // Browser bitten, die Daten nicht automatisch zu löschen (Safari/Chrome fragen nicht nach)
+  try { navigator.storage?.persist?.().catch(() => {}); } catch (e) { /* */ }
+}
 export function addTest(athlete, entry) { athlete.tests.push(entry); save(); }
 export function removeTest(athlete, id) { athlete.tests = athlete.tests.filter((t) => t.id !== id); save(); }
+
+// Letzte Einheit mit dieser Übung: Sätze und Anstrengung (RPE) der ganzen Einheit
+export function lastItemFor(athlete, exId) {
+  for (let i = athlete.logs.length - 1; i >= 0; i--) {
+    const l = athlete.logs[i];
+    const it = l.items.find((x) => x.exId === exId && x.sets.length);
+    if (it) return { sets: it.sets, rpe: l.rpe, date: l.date };
+  }
+  return null;
+}
 
 export function lastSetFor(athlete, exId) {
   for (let i = athlete.logs.length - 1; i >= 0; i--) {
@@ -58,7 +72,24 @@ export function lastSetFor(athlete, exId) {
 }
 
 export function exportJson() {
-  return JSON.stringify({ ...state, exportedAt: new Date().toISOString() }, null, 2);
+  const { lastExportAt, backupSnooze, ...data } = state;
+  return JSON.stringify({ ...data, exportedAt: new Date().toISOString() }, null, 2);
+}
+
+// Datensicherung: wann zuletzt exportiert, und ob eine Erinnerung fällig ist
+export const lastExport = () => state.lastExportAt || null;
+export function markExported() { state.lastExportAt = new Date().toISOString(); state.backupSnooze = null; save(); }
+export function snoozeBackup(days = 7) { state.backupSnooze = new Date(Date.now() + days * 864e5).toISOString(); save(); }
+export function backupDue() {
+  const stamps = state.athletes.flatMap((a) => [...a.logs.map((l) => l.date), ...a.tests.map((t) => t.date)]);
+  if (!stamps.length) return null;
+  if (state.backupSnooze && new Date(state.backupSnooze) > new Date()) return null;
+  const newest = stamps.reduce((m, d) => (d > m ? d : m));
+  const last = state.lastExportAt;
+  if (!last) return { never: true };
+  const days = Math.floor((Date.now() - new Date(last)) / 864e5);
+  // Nur erinnern, wenn seit der Sicherung etwas Neues dazukam und sie älter als 30 Tage ist
+  return days >= 30 && newest > last ? { days } : null;
 }
 
 export function importJson(text) {

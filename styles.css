@@ -162,6 +162,9 @@ main { max-width: 760px; margin: 0 auto; padding: 16px 16px calc(96px + var(--sa
 .session.done .session-letter { background: var(--ok); color: #fff; }
 
 /* Quick Session */
+/* Fortschritts-Vorschlag im Workout */
+.prog-hint { margin: -4px 0 10px; }
+.prog-hint b { color: var(--accent); }
 .quick-card { display: flex; align-items: center; gap: 12px; text-decoration: none; color: inherit; }
 .quick-card:hover, .quick-card:focus-visible { border-color: var(--accent); }
 .quick-icon { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: var(--surface-2); font-size: 1.2rem; flex: none; }

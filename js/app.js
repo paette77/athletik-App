@@ -3,7 +3,7 @@ import { PHASES, PHASE_WINDOWS, buildWeek, estimateMinutes, isoWeek, parseDate, 
   buildQuick, quickDose, quickMinutes, actDose, QUICK_TYPES, QUICK_WHEN } from './plan.js';
 import { mountAnim } from './anim.js';
 import { lineChart, barChart } from './charts.js';
-import { startWorkout } from './workout.js';
+import { startWorkout, resumeWorkout, pendingWorkout, discardPending } from './workout.js';
 import * as store from './store.js';
 
 const $ = (s, el = document) => el.querySelector(s);
@@ -23,6 +23,30 @@ const fmtDate = (d, opts = { day: '2-digit', month: '2-digit', year: 'numeric' }
 const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const initials = (n) => n.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('') || '?';
 const DISTANCES = { sprint: 'Sprintdistanz', olympisch: 'Olympische Distanz', mittel: 'Mitteldistanz (70.3)', lang: 'Langdistanz' };
+
+// Datensicherung: am iPhone über „Teilen“ (z. B. in Dateien/iCloud sichern), sonst als Download
+async function exportData() {
+  const name = `athletik-${todayStr()}.json`;
+  const text = store.exportJson();
+  try {
+    const file = new File([text], name, { type: 'application/json' });
+    if (navigator.canShare?.({ files: [file] })) {
+      await navigator.share({ files: [file], title: 'AthletikApp-Sicherung' });
+      store.markExported(); return true;
+    }
+  } catch (err) {
+    if (err?.name === 'AbortError') return false; // Teilen abgebrochen
+  }
+  const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+  const link = Object.assign(document.createElement('a'), { href: url, download: name });
+  document.body.append(link); link.click(); link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  store.markExported(); return true;
+}
+const sinceText = (iso) => {
+  const d = Math.floor((Date.now() - new Date(iso)) / 864e5);
+  return d <= 0 ? 'heute' : d === 1 ? 'gestern' : `vor ${d} Tagen`;
+};
 
 // ---------------------------------------------------------------- Router
 function route() {
@@ -44,6 +68,8 @@ function updateChrome(a, tab) {
 
 $('#athleteChip').onclick = () => { location.hash = '#/athleten'; };
 window.addEventListener('hashchange', route);
+// Beim Neuladen oben anfangen, damit Hinweise (unterbrochene Einheit, Sicherung) sichtbar sind
+if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
 
 // ---------------------------------------------------------------- Willkommen
 function renderWelcome() {
@@ -146,8 +172,19 @@ function renderPlan(a, sub) {
   }).join('');
 
   const recent = a.logs.slice(-4).reverse();
+  const paused = pendingWorkout();
+  const resumeCard = paused && paused.athleteId === a.id ? `<div class="card notice" id="resumeCard">
+      <p style="margin:0"><b>Unterbrochene Einheit:</b> ${esc(paused.title)} · ${paused.done} von ${paused.total} Sätzen · ${sinceText(new Date(paused.savedAt).toISOString())}</p>
+      <div class="row wrap" style="margin-top:10px"><button class="btn" data-resume>Fortsetzen</button><button class="btn secondary" data-dropwo>Verwerfen</button></div>
+    </div>` : '';
+  const due = store.backupDue();
+  const backupCard = due ? `<div class="card notice" id="backupCard">
+      <p style="margin:0"><b>💾 Daten sichern:</b> ${due.never ? 'Deine Einheiten und Tests liegen nur auf diesem Gerät und wurden noch nie gesichert.' : `Letzte Sicherung ${sinceText(store.lastExport())}, seitdem ist Neues dazugekommen.`}</p>
+      <div class="row wrap" style="margin-top:10px"><button class="btn" data-backup>Jetzt sichern</button><button class="btn ghost" data-snooze>Später</button></div>
+    </div>` : '';
 
   view.innerHTML = `
+    ${resumeCard}${backupCard}
     <details class="card fold" id="phaseCard" ${uiGet('phaseOpen') === '1' ? 'open' : ''}>
       <summary>
         <span class="fold-sum"><span class="phase-pill" style="--pc:${ph.color}">${esc(ph.short)}</span> <span class="badge">KW ${wk.week.slice(-2)}</span>
@@ -196,8 +233,17 @@ function renderPlan(a, sub) {
   `;
 
   view.querySelectorAll('[data-start]').forEach((b) => {
-    b.onclick = () => startWorkout(a, wk.sessions[Number(b.dataset.start)], route);
+    b.onclick = () => {
+      if (paused && paused.done && !confirm('Die unterbrochene Einheit wird damit verworfen. Neue Einheit starten?')) return;
+      startWorkout(a, wk.sessions[Number(b.dataset.start)], route);
+    };
   });
+  $('[data-resume]')?.addEventListener('click', () => { if (!resumeWorkout(a, route)) route(); });
+  $('[data-dropwo]')?.addEventListener('click', () => {
+    if (!paused.done || confirm('Unterbrochene Einheit verwerfen? Die erfassten Sätze gehen verloren.')) { discardPending(); route(); }
+  });
+  $('[data-backup]')?.addEventListener('click', async () => { if (await exportData()) route(); });
+  $('[data-snooze]')?.addEventListener('click', () => { store.snoozeBackup(7); route(); });
 
   // Übungen austauschen
   const slotOf = (ref) => { const [i, j] = ref.split(':').map(Number); return wk.sessions[i].items[j]; };
@@ -512,7 +558,9 @@ function renderAthletes(a, sub) {
 
     <div class="section-title">Daten</div>
     <div class="card">
-      <p class="small">Prototyp: Alle Daten liegen nur in diesem Browser. Mit Export/Import kannst du sie sichern oder auf ein anderes Gerät bzw. an einen Trainer weitergeben.</p>
+      <p class="small">Prototyp: Alle Daten liegen nur in diesem Browser. Mit Export/Import kannst du sie sichern oder auf ein anderes Gerät bzw. an einen Trainer weitergeben.
+        Am iPhone öffnet „Exportieren“ das Teilen-Menü – dort z. B. „In Dateien sichern“ (iCloud) wählen.</p>
+      <p class="small muted">Letzte Sicherung: ${store.lastExport() ? `${fmtDate(store.lastExport())} (${sinceText(store.lastExport())})` : 'noch nie'}</p>
       <div class="row wrap">
         <button class="btn secondary" id="exportBtn">Exportieren (JSON)</button>
         <label class="btn secondary" style="cursor:pointer">Importieren<input type="file" id="importFile" accept="application/json,.json" hidden></label>
@@ -527,13 +575,7 @@ function renderAthletes(a, sub) {
     el.onclick = pick;
     el.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(e); } };
   });
-  $('#exportBtn').onclick = () => {
-    const blob = new Blob([store.exportJson()], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const link = Object.assign(document.createElement('a'), { href: url, download: `athletik-${todayStr()}.json` });
-    document.body.append(link); link.click(); link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  };
+  $('#exportBtn').onclick = async () => { if (await exportData()) renderAthletes(a); };
   $('#importFile').onchange = async (e) => {
     const file = e.target.files[0]; if (!file) return;
     try { const n = store.importJson(await file.text()); alert(`${n} Athlet(en) importiert.`); route(); }

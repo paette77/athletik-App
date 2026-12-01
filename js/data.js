@@ -325,6 +325,8 @@ export const SOURCES = {
   crowley17: { cite: 'Crowley et al. 2017, Sports Med – Krafttraining und Schwimmleistung (Review)', doi: '10.1007/s40279-017-0730-2' },
   hayden21: { cite: 'Hayden et al. 2021, Cochrane – Übungstherapie bei chronischem Rückenschmerz', doi: '10.1002/14651858.CD009790.pub2' },
   etxebarria19: { cite: 'Etxebarria et al. 2019, Sports – Training und Belastbarkeit im Triathlon (Review)', doi: '10.3390/sports7050101' },
+  acsm09: { cite: 'American College of Sports Medicine 2009, Med Sci Sports Exerc – Progression im Krafttraining (Position Stand)', doi: '10.1249/MSS.0b013e3181915670' },
+  zourdos16: { cite: 'Zourdos et al. 2016, J Strength Cond Res – RPE-Skala nach Wiederholungen in Reserve', doi: '10.1519/JSC.0000000000001049' },
 };
 
 // g: 3 = stark (genau diese Übung bzw. Trainingsform in Metaanalysen/RCTs mit Verletzungs- oder

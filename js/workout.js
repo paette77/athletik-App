@@ -35,6 +35,53 @@ async function keepAwake(on) {
     else if (!on && wakeLock) { await wakeLock.release(); wakeLock = null; }
   } catch (e) { /* nicht unterstützt */ }
 }
+// Der Browser gibt die Bildschirmsperre beim Wechsel in eine andere App frei → zurück = neu anfordern
+document.addEventListener('visibilitychange', () => { if (wo && document.visibilityState === 'visible') keepAwake(true); });
+
+// Laufende Einheit wird nach jedem Schritt gesichert: Schließt iOS die App im Hintergrund
+// oder lädt die Seite neu, kann man im Plan dort weitermachen (gilt 48 Stunden).
+const WO_KEY = 'athletik.workout';
+const WO_MAX_AGE = 48 * 3600e3;
+
+function persist() {
+  if (!wo) return;
+  const { athlete, onDone, timer, ...rest } = wo;
+  try { localStorage.setItem(WO_KEY, JSON.stringify({ ...rest, athleteId: athlete.id, savedAt: Date.now() })); } catch (e) { /* voll oder gesperrt */ }
+}
+
+export function discardPending() { try { localStorage.removeItem(WO_KEY); } catch (e) { /* */ } }
+
+export function pendingWorkout() {
+  let s = null;
+  try { s = JSON.parse(localStorage.getItem(WO_KEY)); } catch (e) { /* */ }
+  if (!s || !Array.isArray(s.items) || !Array.isArray(s.results)) return null;
+  // Zu alt oder Übung gibt es nicht mehr (App-Update) → verwerfen
+  if (Date.now() - s.savedAt > WO_MAX_AGE || s.items.some((it) => !byId[it.exId])) { discardPending(); return null; }
+  return { ...s, done: s.results.reduce((n, r) => n + r.sets.length, 0), total: s.items.reduce((n, it) => n + it.sets, 0) };
+}
+
+export function resumeWorkout(athlete, onDone) {
+  const s = pendingWorkout();
+  if (!s || s.athleteId !== athlete.id) return false;
+  const { done, total, savedAt, athleteId, ...rest } = s;
+  // Unterbrechung zählt nicht zur Trainingsdauer
+  wo = { ...rest, athlete, onDone, timer: null, showCue: false, startedAt: Date.now() - (savedAt - s.startedAt) };
+  // Pause oder Tauschliste waren offen → direkt beim nächsten Satz weitermachen
+  if (wo.mode === 'rest' && wo.pending) { wo.i = wo.pending.i; wo.set = wo.pending.set; }
+  if (wo.mode !== 'finish') wo.mode = 'work';
+  wo.pending = null;
+  openOverlay();
+  return true;
+}
+
+function openOverlay() {
+  const ov = overlay();
+  ov.hidden = false;
+  document.body.style.overflow = 'hidden';
+  ov.onclick = onClick;
+  keepAwake(true);
+  render();
+}
 
 export function startWorkout(athlete, session, onDone) {
   wo = {
@@ -45,12 +92,7 @@ export function startWorkout(athlete, session, onDone) {
     i: 0, set: 0, mode: 'work', pending: null, timer: null, showCue: false,
     startedAt: Date.now(),
   };
-  const ov = overlay();
-  ov.hidden = false;
-  document.body.style.overflow = 'hidden';
-  ov.onclick = onClick;
-  keepAwake(true);
-  render();
+  openOverlay();
 }
 
 function close() {
@@ -59,6 +101,7 @@ function close() {
   const ov = overlay();
   ov.hidden = true; ov.innerHTML = ''; ov.onclick = null;
   document.body.style.overflow = '';
+  discardPending();
   const done = wo?.onDone; wo = null;
   done?.();
 }
@@ -158,10 +201,39 @@ function stepper(id, value, step, label) {
     <button type="button" data-act="inc" data-for="${id}" data-step="${step}" aria-label="mehr">+</button></div></label>`;
 }
 
+// Doppelte Progression (siehe EVIDENZ.md): erst alle Sätze mit der Ziel-Wiederholungszahl schaffen,
+// dann bei moderater Anstrengung (RPE ≤ 8) das Gewicht erhöhen. Deutlich verfehlt → etwas leichter.
+const STEP_UP = { gym: 2.5, stange: 2.5, kh: 2 };
+const kg = (v) => `${Number(v).toLocaleString('de-DE')} kg`;
+
+function progression(it, ex) {
+  if (it.time || it.act || ex.cat === 'mobility') return null;
+  const last = store.lastItemFor(wo.athlete, ex.id);
+  if (!last) return null;
+  const reps = last.sets.map((x) => x.reps || 0);
+  const allReached = last.sets.length >= it.sets && reps.every((r) => r >= it.reps);
+  const missedBig = reps.some((r) => r <= it.reps - 3);
+  const easy = last.rpe <= 8;
+  const was = `${last.sets.length} × ${Math.min(...reps)}${reps.some((r) => r !== reps[0]) ? '+' : ''}`;
+  if (WEIGHTED.has(ex.eq)) {
+    const w = Math.max(0, ...last.sets.map((x) => x.weight || 0));
+    const step = STEP_UP[ex.eq];
+    const before = `Letztes Mal: ${was} Wdh. mit ${kg(w)} (Anstrengung ${last.rpe}/10)`;
+    if (!w) return { weight: 0, text: `${before}. Mit einem leichten Gewicht beginnen.` };
+    if (allReached && easy) return { weight: w + step, text: `${before} → <b>heute ${kg(w + step)}</b>` };
+    if (allReached) return { weight: w, text: `${before} → alles geschafft, aber anstrengend: <b>Gewicht halten</b>` };
+    if (missedBig && w > step) return { weight: w - step, text: `${before} → deutlich unter ${it.reps} Wdh.: <b>heute ${kg(w - step)}</b>` };
+    return { weight: w, text: `${before} → <b>Gewicht halten</b>, Ziel: alle Sätze mit ${it.reps} Wdh.` };
+  }
+  if (allReached && easy) return { text: `Letztes Mal alles geschafft (Anstrengung ${last.rpe}/10) → <b>heute langsamer ausführen oder schwerere Variante</b> (⇄ Übung tauschen)` };
+  return null;
+}
+
 function renderWork() {
   const it = cur(), ex = curEx();
   const last = store.lastSetFor(wo.athlete, ex.id);
   const prevThis = wo.results[wo.i].sets.at(-1);
+  const prog = progression(it, ex);
   let body;
   if (it.time) {
     const running = wo.timer?.kind === 'work';
@@ -177,12 +249,12 @@ function renderWork() {
       </div>`;
   } else {
     const reps = prevThis?.reps ?? it.reps;
-    const weight = prevThis?.weight ?? last?.weight ?? 0;
+    const weight = prevThis?.weight ?? prog?.weight ?? last?.weight ?? 0;
     body = `<div class="inputs">
         ${stepper('inReps', reps, 1, 'Wiederholungen')}
         ${WEIGHTED.has(ex.eq) ? stepper('inWeight', weight, ex.eq === 'gym' ? 2.5 : 1, ex.eq === 'stange' ? 'Zusatzgewicht kg' : 'Gewicht kg') : `<div class="muted small" style="align-self:end;padding-bottom:12px">${esc(EQUIPMENT[ex.eq])}</div>`}
       </div>
-      ${last && WEIGHTED.has(ex.eq) ? `<p class="muted small">Letztes Mal: ${last.reps} Wdh. × ${last.weight} kg</p>` : ''}
+      ${prog ? `<p class="small prog-hint">${prog.text}</p>` : last && WEIGHTED.has(ex.eq) ? `<p class="muted small">Letztes Mal: ${last.reps} Wdh. × ${kg(last.weight || 0)}</p>` : ''}
       <div class="wo-actions">
         <button class="btn big block" data-act="setDone">Satz ${wo.set + 1} geschafft</button>
         ${links()}
@@ -265,6 +337,7 @@ function renderFinish() {
 function render() {
   const html = { work: renderWork, rest: renderRest, swap: renderSwap, finish: renderFinish }[wo.mode]();
   overlay().innerHTML = `<div class="wo">${html}</div>`;
+  persist();
   const box = overlay().querySelector('.anim-box[data-ex]');
   if (box) mountAnim(box, box.dataset.ex);
   if (wo.mode === 'finish') {
