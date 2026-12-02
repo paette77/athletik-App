@@ -1,6 +1,6 @@
 // Offline-Unterstützung: erst Netz, bei Fehler aus dem Cache (so kommen Updates sofort an).
-const CACHE = 'athletik-v14';
-const SHELL = ['./', 'index.html', 'styles.css', 'manifest.json', 'icon.svg',
+const CACHE = 'athletik-v16';
+const SHELL = ['./', 'index.html', 'styles.css', 'manifest.json', 'icon.svg', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png',
   'js/app.js', 'js/data.js', 'js/plan.js', 'js/store.js', 'js/charts.js', 'js/workout.js',
   'js/anim.js', 'js/anims.js', 'js/strava.js'];
 

@@ -50,6 +50,12 @@ export function addLog(athlete, log) {
   // Browser bitten, die Daten nicht automatisch zu löschen (Safari/Chrome fragen nicht nach)
   try { navigator.storage?.persist?.().catch(() => {}); } catch (e) { /* */ }
 }
+export function updateLog(athlete, log) {
+  const i = athlete.logs.findIndex((l) => l.id === log.id);
+  if (i >= 0) athlete.logs[i] = log;
+  athlete.logs.sort((x, y) => x.date.localeCompare(y.date)); save();
+}
+export function removeLog(athlete, id) { athlete.logs = athlete.logs.filter((l) => l.id !== id); save(); }
 export function addTest(athlete, entry) { athlete.tests.push(entry); save(); }
 export function removeTest(athlete, id) { athlete.tests = athlete.tests.filter((t) => t.id !== id); save(); }
 

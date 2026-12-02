@@ -3,7 +3,7 @@ import { PHASES, PHASE_WINDOWS, buildWeek, estimateMinutes, isoWeek, parseDate, 
   buildQuick, quickDose, quickMinutes, actDose, QUICK_TYPES, QUICK_WHEN } from './plan.js';
 import { mountAnim } from './anim.js';
 import { lineChart, barChart } from './charts.js';
-import { startWorkout, resumeWorkout, pendingWorkout, discardPending, plannedWeight, STEP_UP, fmtNum, parseNum } from './workout.js';
+import { startWorkout, resumeWorkout, pendingWorkout, discardPending, plannedWeight, STEP_UP, fmtNum, parseNum, WEIGHTED } from './workout.js';
 import * as store from './store.js';
 import { exportForStrava, stravaHelpHtml } from './strava.js';
 
@@ -80,6 +80,29 @@ function renderWelcome() {
       <a class="btn big" href="#/athleten/neu">Ersten Athleten anlegen</a>
     </div>
     <div class="card small muted">Tipp: Am iPhone in Safari „Teilen → Zum Home-Bildschirm" – dann startet die App wie eine normale App.</div>`;
+}
+
+// ---------------------------------------------------------------- Übungsvorschau (Plan, Quick Session)
+let openPrev = null; // Übung (Ref), deren Vorschau offen ist
+const nameBtn = (ex, ref) => `<button type="button" class="ex-name" data-prev="${ref}" aria-expanded="${openPrev === ref}">${esc(ex.name)}</button>`;
+function previewPanel(ex, ref) {
+  if (openPrev !== ref) return '';
+  const ev = ex.evidence;
+  return `<li class="swap-panel ex-preview"><div>
+    <div class="anim-box" data-ex="${ex.id}" aria-label="Animation: ${esc(ex.name)}"></div>
+    <p class="small"><b>Ausführung:</b> ${esc(ex.cue)}</p>
+    <p class="small"><b>Nutzen:</b> ${esc(ex.why)}</p>
+    <p class="small muted" style="margin:0">${esc(EQUIPMENT[ex.eq])}${ex.perSide ? ' · pro Seite' : ''}${ev ? ` · Evidenz <span class="ev-dots ev-${ev.g}" aria-label="${EVIDENCE_LEVELS[ev.g]}">${'●'.repeat(ev.g)}${'○'.repeat(3 - ev.g)}</span>` : ''}
+      · <a href="#/uebungen" data-libex="${ex.id}">In der Bibliothek</a></p>
+  </div></li>`;
+}
+function bindPreview(rerender) {
+  view.querySelectorAll('[data-prev]').forEach((b) => {
+    b.onclick = () => { openPrev = openPrev === b.dataset.prev ? null : b.dataset.prev; rerender(); };
+  });
+  const box = view.querySelector('.ex-preview .anim-box');
+  if (box) mountAnim(box, box.dataset.ex);
+  view.querySelectorAll('[data-libex]').forEach((l) => { l.onclick = () => { lib.q = byId[l.dataset.libex].name; lib.cat = ''; lib.disc = ''; }; });
 }
 
 // ---------------------------------------------------------------- Gewicht von Hand (Plan, Quick Session)
@@ -211,9 +234,10 @@ function renderPlan(a, sub) {
             ${swapped ? `<button class="btn ghost small" data-swapreset="${idx}:${j}">Zurück zum Vorschlag</button>` : ''}
           </div></li>`;
         }
-        return `${head}<li class="${isOpen || wt.panel ? 'open' : ''}"><span>${esc(ex.name)}${weakTag(ex)}</span>
+        const prev = previewPanel(ex, `p${idx}:${j}`);
+        return `${head}<li class="${isOpen || wt.panel || prev ? 'open' : ''}"><span>${nameBtn(ex, `p${idx}:${j}`)}${weakTag(ex)}</span>
           <span class="ex-right"><span class="dose">${dose}${ex.perSide ? ' /Seite' : ''}</span>${wt.btn}
-          <button class="swap-btn" data-swap="${idx}:${j}" aria-expanded="${isOpen}" aria-label="${esc(ex.name)} austauschen" title="Austauschen">⇄</button></span></li>${wt.panel}${panel}`;
+          <button class="swap-btn" data-swap="${idx}:${j}" aria-expanded="${isOpen}" aria-label="${esc(ex.name)} austauschen" title="Austauschen">⇄</button></span></li>${prev}${wt.panel}${panel}`;
       }).join('')}</ul>
       <button class="btn block ${done ? 'secondary' : ''}" style="margin-top:12px" data-start="${idx}">${done ? 'Nochmal trainieren' : 'Einheit starten'}</button>
     </div>`;
@@ -276,7 +300,7 @@ function renderPlan(a, sub) {
     </div>
 
     ${recent.length ? `<div class="section-title">Zuletzt trainiert</div>
-      <div class="card"><ul class="exlist">${recent.map((l) => `<li><span>${fmtDate(l.date, { weekday: 'short', day: '2-digit', month: '2-digit' })} · ${esc(l.title || `Einheit ${l.sessionKey}`)} <span class="muted small">(${esc(l.phaseName || '')})</span></span>
+      <div class="card"><ul class="exlist">${recent.map((l) => `<li><a class="log-link" href="#/fortschritt/einheit/${esc(l.id)}">${fmtDate(l.date, { weekday: 'short', day: '2-digit', month: '2-digit' })} · ${esc(l.title || `Einheit ${l.sessionKey}`)} <span class="muted small">(${esc(l.phaseName || '')})</span></a>
         <span class="ex-right"><span class="dose">${l.items.reduce((n, i) => n + i.sets.length, 0)} Sätze · RPE ${l.rpe}</span>
         <button class="wt-btn" data-strava="${esc(l.id)}" title="Für Strava exportieren" aria-label="Einheit vom ${fmtDate(l.date)} für Strava exportieren">Strava</button></span></li>
         ${stravaInfo?.logId === l.id ? `<li class="swap-panel">${stravaHelpHtml(stravaInfo, esc)}</li>` : ''}`).join('')}</ul></div>` : ''}
@@ -305,9 +329,10 @@ function renderPlan(a, sub) {
   // Übungen austauschen
   const slotOf = (ref) => { const [i, j] = ref.split(':').map(Number); return wk.sessions[i].items[j]; };
   view.querySelectorAll('[data-swap]').forEach((b) => {
-    b.onclick = () => { openSwap = openSwap === b.dataset.swap ? null : b.dataset.swap; openWt = null; renderPlan(a); };
+    b.onclick = () => { openSwap = openSwap === b.dataset.swap ? null : b.dataset.swap; openWt = null; openPrev = null; renderPlan(a); };
   });
-  bindWeight(a, () => { openSwap = null; renderPlan(a); });
+  bindWeight(a, () => { openSwap = null; openPrev = null; renderPlan(a); });
+  bindPreview(() => { openSwap = null; openWt = null; renderPlan(a); });
   // Schwachstellen-Kasten: auf- oder zugeklappt merken (nur dieses Gerät)
   $('#weakCard')?.addEventListener('toggle', (ev) => uiSet('weakOpen', ev.target.open ? '1' : '0'));
   $('#phaseCard')?.addEventListener('toggle', (ev) => uiSet('phaseOpen', ev.target.open ? '1' : '0'));
@@ -388,9 +413,10 @@ function renderQuick(a) {
           : '<p class="small muted" style="margin:0">Keine Alternative mit deiner Ausrüstung.</p>'}
       </div></li>`;
     }
-    return `${head}<li class="${isOpen || wt.panel ? 'open' : ''}"><span>${esc(ex.name)}${tag}</span>
+    const prev = previewPanel(ex, `q${j}`);
+    return `${head}<li class="${isOpen || wt.panel || prev ? 'open' : ''}"><span>${nameBtn(ex, `q${j}`)}${tag}</span>
       <span class="ex-right"><span class="dose">${dose}</span>${wt.btn}
-      <button class="swap-btn" data-qswap="${j}" aria-expanded="${isOpen}" aria-label="${esc(ex.name)} austauschen" title="Austauschen">⇄</button></span></li>${wt.panel}${panel}`;
+      <button class="swap-btn" data-qswap="${j}" aria-expanded="${isOpen}" aria-label="${esc(ex.name)} austauschen" title="Austauschen">⇄</button></span></li>${prev}${wt.panel}${panel}`;
   }).join('');
 
   view.innerHTML = `
@@ -430,9 +456,10 @@ function renderQuick(a) {
   });
   view.querySelector('[data-qreroll]').onclick = () => { a.quickPrefs = prefs; rebuild(o.seed + 1); };
   view.querySelectorAll('[data-qswap]').forEach((b) => {
-    b.onclick = () => { const j = Number(b.dataset.qswap); quick.openSwap = quick.openSwap === j ? null : j; openWt = null; renderQuick(a); };
+    b.onclick = () => { const j = Number(b.dataset.qswap); quick.openSwap = quick.openSwap === j ? null : j; openWt = null; openPrev = null; renderQuick(a); };
   });
-  bindWeight(a, () => { quick.openSwap = null; renderQuick(a); });
+  bindWeight(a, () => { quick.openSwap = null; openPrev = null; renderQuick(a); });
+  bindPreview(() => { quick.openSwap = null; openWt = null; renderQuick(a); });
   view.querySelectorAll('[data-qswapto]').forEach((b) => {
     b.onclick = () => {
       const j = Number(b.dataset.qswapto), ex = byId[b.dataset.id], it = s.items[j];
@@ -519,7 +546,8 @@ function renderLibrary(a) {
 // ---------------------------------------------------------------- Fortschritt
 let progressEx = null;
 
-function renderProgress(a) {
+function renderProgress(a, sub) {
+  if (sub === 'einheit') return renderLogEdit(a, location.hash.split('/')[3]);
   const now = new Date();
   const weeks = [];
   for (let k = 11; k >= 0; k--) { const d = new Date(now); d.setDate(d.getDate() - k * 7); weeks.push(isoWeek(d)); }
@@ -568,6 +596,12 @@ function renderProgress(a) {
     <div class="card"><h3>Einheiten pro Woche</h3>${barChart(perWeek, { target: a.sessionsPerWeek })}
       <p class="small muted" style="margin:6px 0 0">Beschriftung = Kalenderwoche. Regelmäßigkeit zählt mehr als einzelne harte Einheiten.${quickCount ? ` Dazu ${quickCount} Quick ${quickCount === 1 ? 'Session' : 'Sessions'} (nicht im Diagramm).` : ''}</p></div>
 
+    ${a.logs.length ? `<div class="section-title">Deine Einheiten</div>
+    <div class="card"><ul class="exlist">${a.logs.slice().reverse().slice(0, showAllLogs ? undefined : 8).map((l) => `<li><a class="log-link" href="#/fortschritt/einheit/${esc(l.id)}">${fmtDate(l.date, { weekday: 'short', day: '2-digit', month: '2-digit', year: '2-digit' })} · ${esc(l.title || `Einheit ${l.sessionKey}`)}</a>
+      <span class="dose">${l.items.reduce((n, i) => n + i.sets.length, 0)} Sätze · RPE ${l.rpe} ›</span></li>`).join('')}</ul>
+      ${a.logs.length > 8 && !showAllLogs ? `<button class="btn ghost" data-alllogs>Alle ${a.logs.length} anzeigen</button>` : ''}
+      <p class="small muted" style="margin:6px 0 0">Antippen zum Bearbeiten, Löschen oder Exportieren für Strava.</p></div>` : ''}
+
     <div class="section-title">Athletik-Tests</div>
     <p class="small muted">Alle 4–6 Wochen wiederholen, am besten ausgeruht. Richtwerte sind grobe Orientierung für Ausdauersportler, keine Norm.</p>
     ${testsHtml}
@@ -597,6 +631,85 @@ function renderProgress(a) {
     };
   });
   const sel = $('#exSel'); if (sel) sel.onchange = () => { progressEx = sel.value; renderProgress(a); };
+  $('[data-alllogs]')?.addEventListener('click', () => { showAllLogs = true; renderProgress(a); });
+}
+let showAllLogs = false;
+
+// ---------------------------------------------------------------- Einheit bearbeiten
+let logDraft = null; // Arbeitskopie, bis „Speichern“ gedrückt wird
+const pad2 = (n) => String(n).padStart(2, '0');
+const localDate = (iso) => { const d = new Date(iso); return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`; };
+
+function renderLogEdit(a, id) {
+  const orig = a.logs.find((l) => l.id === id);
+  if (!orig) { view.innerHTML = `<p class="small"><a href="#/fortschritt">‹ Zurück</a></p><div class="card muted">Diese Einheit gibt es nicht mehr.</div>`; return; }
+  if (logDraft?.id !== id) logDraft = structuredClone(orig);
+  const l = logDraft;
+  const field = (i, k, key, val, label) => `<input class="set-in" type="text" inputmode="decimal" autocomplete="off" data-i="${i}" data-k="${k}" data-key="${key}" value="${fmtNum(val ?? 0)}" aria-label="${label}">`;
+  const items = l.items.map((it, i) => {
+    const ex = byId[it.exId];
+    const isTime = it.sets.some((s) => s.time != null);
+    const hasW = !isTime && (WEIGHTED.has(ex?.eq) || it.sets.some((s) => s.weight));
+    return `<div class="log-item"><b>${esc(ex?.name || it.exId)}</b>
+      ${it.sets.length ? `<div class="set-rows">${it.sets.map((s, k) => `<div class="set-row"><span class="small muted">Satz ${k + 1}</span>
+        ${isTime ? `${field(i, k, 'time', s.time, 'Sekunden')}<span class="small muted">s</span>`
+          : `${field(i, k, 'reps', s.reps, 'Wiederholungen')}<span class="small muted">Wdh.</span>${hasW ? `${field(i, k, 'weight', s.weight, 'Gewicht')}<span class="small muted">kg</span>` : ''}`}
+        <button class="btn ghost" data-delset="${i}:${k}" aria-label="Satz ${k + 1} löschen">✕</button></div>`).join('')}</div>`
+        : '<p class="small muted" style="margin:4px 0 0">Keine Sätze – die Übung wird beim Speichern entfernt.</p>'}
+    </div>`;
+  }).join('');
+  view.innerHTML = `
+    <p class="small" style="margin:0 0 6px"><a href="#/fortschritt">‹ Zurück</a></p>
+    <h1>${esc(l.title || `Einheit ${l.sessionKey}`)}</h1>
+    <div class="card">
+      <div class="row wrap" style="gap:12px">
+        <label class="field" style="flex:1;min-width:140px"><span>Datum</span><input type="date" id="logDate" value="${localDate(l.date)}"></label>
+        <label class="field" style="flex:1;min-width:110px"><span>Dauer (min)</span><input type="text" inputmode="numeric" id="logMin" value="${l.durationMin ?? ''}"></label>
+      </div>
+      <label class="field" style="margin-top:10px"><span>Anstrengung (1–10) <b id="logRpeVal">${l.rpe}</b></span><input type="range" id="logRpe" min="1" max="10" value="${l.rpe}"></label>
+      <label class="field" style="margin-top:10px"><span>Notiz</span><textarea id="logNote">${esc(l.note || '')}</textarea></label>
+    </div>
+    <div class="section-title">Übungen und Sätze</div>
+    <div class="card">${items}</div>
+    ${stravaInfo?.logId === l.id ? `<div class="card">${stravaHelpHtml(stravaInfo, esc)}</div>` : ''}
+    <div class="row wrap" style="margin-top:4px">
+      <button class="btn block" data-logsave>Änderungen speichern</button>
+      <button class="btn block secondary" data-logstrava>Für Strava exportieren</button>
+      <button class="btn block danger" data-logdel>Einheit löschen</button>
+    </div>`;
+
+  // Eingaben gleich in die Arbeitskopie übernehmen
+  view.querySelectorAll('.set-in').forEach((inp) => {
+    inp.onfocus = () => setTimeout(() => inp.setSelectionRange(0, inp.value.length), 0);
+    inp.oninput = () => { l.items[inp.dataset.i].sets[inp.dataset.k][inp.dataset.key] = parseNum(inp.value); };
+  });
+  $('#logDate').onchange = (e) => {
+    if (!e.target.value) return;
+    const [y, m, d] = e.target.value.split('-').map(Number);
+    const dt = new Date(l.date); dt.setFullYear(y, m - 1, d);
+    l.date = dt.toISOString(); l.week = isoWeek(dt);
+  };
+  $('#logMin').oninput = (e) => { const n = Math.round(parseNum(e.target.value)); if (n > 0) l.durationMin = n; };
+  $('#logRpe').oninput = (e) => { l.rpe = Number(e.target.value); $('#logRpeVal').textContent = e.target.value; };
+  $('#logNote').oninput = (e) => { l.note = e.target.value; };
+  view.querySelectorAll('[data-delset]').forEach((b) => {
+    b.onclick = () => { const [i, k] = b.dataset.delset.split(':').map(Number); l.items[i].sets.splice(k, 1); renderLogEdit(a, id); };
+  });
+  const clean = () => ({ ...l, note: (l.note || '').trim(), items: l.items.filter((it) => it.sets.length) });
+  $('[data-logsave]').onclick = () => {
+    const c = clean();
+    if (!c.items.length && !confirm('Die Einheit hat keine Sätze mehr. Ganz löschen?')) return;
+    if (!c.items.length) store.removeLog(a, id); else store.updateLog(a, c);
+    logDraft = null; location.hash = '#/fortschritt';
+  };
+  $('[data-logstrava]').onclick = async () => {
+    const info = await exportForStrava(clean());
+    if (info) { stravaInfo = { ...info, logId: id }; renderLogEdit(a, id); }
+  };
+  $('[data-logdel]').onclick = () => {
+    if (!confirm(`Einheit vom ${fmtDate(l.date)} wirklich löschen? Das lässt sich nicht rückgängig machen.`)) return;
+    store.removeLog(a, id); logDraft = null; location.hash = '#/fortschritt';
+  };
 }
 
 // ---------------------------------------------------------------- Athleten
