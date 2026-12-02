@@ -239,6 +239,10 @@ export const EXERCISES = [
   { id: 'deep_squat', name: 'Tiefe Hocke', pattern: 'mob_dyn', cat: 'mobility', eq: 'koerper', level: 1, type: 'time', focus: ['lauf', 'rad'],
     cue: 'Füße etwas breiter als hüftbreit, ganz tief in die Hocke, Fersen am Boden. Ellbogen drücken die Knie sanft nach außen, Brust aufrichten, ruhig hin und her wiegen.',
     why: 'Öffnet Hüfte, Leiste und Sprunggelenke gleichzeitig.' },
+  // libOnly: nur Bibliothek und Tauschen, der Plan wählt die Übung nicht von selbst
+  { id: 'jefferson', name: 'Jefferson Curl', pattern: 'mob_dyn', cat: 'mobility', eq: 'kh', level: 2, type: 'reps', libOnly: true, focus: ['lauf', 'rad'],
+    cue: 'Wichtig: ganz langsam und Wirbel für Wirbel – nie den Rücken in einem Stück beugen. Auf einer Stufe oder Box stehen, Beine gestreckt, Knie nicht durchgedrückt. Leichte Kurzhantel oder Kettlebell mit beiden Händen vor den Oberschenkeln. Kinn zur Brust, dann Wirbel für Wirbel nach unten einrollen: Kopf, Brustwirbelsäule, Lendenwirbelsäule, zuletzt das Becken kippen. Unten 1–2 s hängen lassen, dann von unten nach oben Wirbel für Wirbel aufrollen, der Kopf kommt zuletzt. Je Richtung mindestens 5–6 s, nie ruckartig. Mit sehr leichtem Gewicht beginnen und nur langsam steigern; bei Rückenbeschwerden weglassen.',
+    why: 'Beweglichkeit von Beinrückseite und Wirbelsäule unter Last – kräftigt Rückenstrecker und Beinbeuger über die volle Bewegung, hilft bei tiefer Aeroposition und langem Laufschritt.' },
   { id: 'ham_stretch', name: 'Beinrückseite dehnen im Stand', pattern: 'mob_stretch', cat: 'mobility', eq: 'koerper', level: 1, type: 'time', perSide: true, focus: ['lauf', 'rad'],
     cue: 'Ferse vor dem Körper aufsetzen, Zehen zeigen nach oben, Bein gestreckt. Hinteres Knie beugen, mit geradem Rücken aus der Hüfte nach vorn neigen, bis es hinten im Oberschenkel zieht.',
     why: 'Hält die Oberschenkelrückseite geschmeidig – entlastet den unteren Rücken auf dem Rad.' },
@@ -287,7 +291,7 @@ const TARGETS = {
   rumpf: ['plank', 'dead_bug', 'hollow', 'ab_wheel', 'side_plank', 'suitcase', 'bird_dog', 'pallof'],
   beinbeuger: ['nordic', 'rdl', 'bb_rdl', 'sl_rdl', 'trapbar', 'glute_bridge', 'hip_thrust', 'hip_thrust_bb', 'wgs', 'ham_stretch', 'leg_swing'],
   leiste: ['copenhagen', 'goblet', 'wgs', 'monster_walk', 'deep_squat'],
-  beweglichkeit: ['hip_flexor', 'pigeon', 'wgs', 'open_book', 'ankle_mob', 'deep_squat', 'leg_swing', 'ham_stretch', 'quad_stretch'],
+  beweglichkeit: ['hip_flexor', 'pigeon', 'wgs', 'open_book', 'ankle_mob', 'deep_squat', 'leg_swing', 'ham_stretch', 'quad_stretch', 'jefferson'],
   balance: ['sl_balance', 'sl_rdl', 'pistol_box', 'step_up', 'sl_hop', 'pogo', 'calf_sl'],
 };
 for (const e of EXERCISES) e.targets = Object.keys(TARGETS).filter((k) => TARGETS[k].includes(e.id));
@@ -326,6 +330,8 @@ export const SOURCES = {
   hayden21: { cite: 'Hayden et al. 2021, Cochrane – Übungstherapie bei chronischem Rückenschmerz', doi: '10.1002/14651858.CD009790.pub2' },
   etxebarria19: { cite: 'Etxebarria et al. 2019, Sports – Training und Belastbarkeit im Triathlon (Review)', doi: '10.3390/sports7050101' },
   acsm09: { cite: 'American College of Sports Medicine 2009, Med Sci Sports Exerc – Progression im Krafttraining (Position Stand)', doi: '10.1249/MSS.0b013e3181915670' },
+  yona26: { cite: 'Yona et al. 2026, Int J Sports Phys Ther – Jefferson Curl vs. Rumänisches Kreuzheben (EMG)', doi: '10.26603/001c.172559' },
+  alizadeh23: { cite: 'Alizadeh et al. 2023, Sports Med – Krafttraining verbessert die Beweglichkeit (Metaanalyse)', doi: '10.1007/s40279-022-01804-x' },
   zourdos16: { cite: 'Zourdos et al. 2016, J Strength Cond Res – RPE-Skala nach Wiederholungen in Reserve', doi: '10.1519/JSC.0000000000001049' },
 };
 
@@ -407,6 +413,7 @@ const EVIDENCE = {
   cat_cow: [1, 'Sanfte Wirbelsäulen-Mobility; Teil vieler Rückenprogramme.', ['hayden21']],
   leg_swing: [2, 'Dynamisches Dehnen im Aufwärmen verbessert die Leistung leicht.', ['behm16', 'mcgowan15']],
   deep_squat: [1, 'Beweglichkeit in Hüfte und Sprunggelenk; eigene Studien fehlen.', ['behm16']],
+  jefferson: [1, 'Im EMG mehr Aktivität von Rückenstrecker und Beinbeuger als beim Rumänischen Kreuzheben mit gleichem Gewicht. Krafttraining über die volle Bewegung macht ähnlich beweglich wie Dehnen. Studien zu Verletzungen oder Ausdauerleistung fehlen.', ['yona26', 'alizadeh23']],
   // Dehnen zum Abschluss
   pigeon: [1, 'Statisches Dehnen bringt Beweglichkeit, schützt aber nicht vor Verletzungen.', ['behm16', 'lauersen14']],
   ham_stretch: [1, 'Statisches Dehnen bringt Beweglichkeit, schützt aber nicht vor Zerrungen – dafür Nordic Curls.', ['behm16', 'lauersen14']],

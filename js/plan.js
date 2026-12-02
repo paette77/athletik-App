@@ -182,7 +182,7 @@ function pick(pattern, athlete, phaseKey, variant, used, weak = [], filter = (e)
   if (pattern?.startsWith('mob_')) {
     // Mobility: alle passenden Übungen der Reihe nach durchwechseln (Schwachstellen und
     // schwächste Disziplin zuerst), schon verwendete überspringen
-    const all = EXERCISES.filter((e) => filter(e) && eq.has(e.eq));
+    const all = EXERCISES.filter((e) => filter(e) && eq.has(e.eq) && !e.libOnly);
     const ms = (e) => (weakMatches(e, weak).length ? 2 : 0) + (e.focus.includes(athlete.weakness) ? 1 : 0);
     all.sort((a, b) => ms(b) - ms(a) || a.id.localeCompare(b.id));
     for (let k = 0; k < all.length; k++) {
@@ -191,7 +191,7 @@ function pick(pattern, athlete, phaseKey, variant, used, weak = [], filter = (e)
     }
     return null;
   }
-  const pool = EXERCISES.filter((e) => filter(e) && !used.has(e.id));
+  const pool = EXERCISES.filter((e) => filter(e) && !used.has(e.id) && !e.libOnly);
   let c = pool.filter((e) => eq.has(e.eq) && e.level <= athlete.level);
   if (!c.length) c = pool.filter((e) => eq.has(e.eq));
   if (!c.length) return null;
@@ -497,7 +497,7 @@ export function buildQuick(athlete, { type = 'dehnen', when = 'frei', minutes = 
   // Passt zum Anlass (Disziplin) und zu den Schwachstellen? Dazu etwas Zufall für Abwechslung.
   const score = (e) => (when !== 'frei' && e.focus.includes(when) ? 3 : 0) + (weakMatches(e, weak).length ? 2 : 0)
     + (when === 'frei' && e.focus.includes(athlete.weakness) ? 1 : 0) + jitter(seed, e.id) * 2.5;
-  const ranked = (filter) => EXERCISES.filter((e) => filter(e) && eq.has(e.eq) && !used.has(e.id)).sort((a, b) => score(b) - score(a));
+  const ranked = (filter) => EXERCISES.filter((e) => filter(e) && eq.has(e.eq) && !used.has(e.id) && !e.libOnly).sort((a, b) => score(b) - score(a));
 
   if (type === 'dehnen' || type === 'mobility') {
     const main = type === 'dehnen' ? 'mob_stretch' : 'mob_dyn';

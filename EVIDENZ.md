@@ -112,6 +112,7 @@ Aktivierungsübungen: Clamshell, Seitliches Beinheben, Monster Walk, Glute Bridg
 | Katze-Kuh | Mobility zum Aufwärmen | ●○○ begrenzt | Sanfte Wirbelsäulen-Mobility; Teil vieler Rückenprogramme. | [21] |
 | Beinpendel | Mobility zum Aufwärmen | ●●○ moderat | Dynamisches Dehnen im Aufwärmen verbessert die Leistung leicht. | [14] [16] |
 | Tiefe Hocke | Mobility zum Aufwärmen | ●○○ begrenzt | Beweglichkeit in Hüfte und Sprunggelenk; eigene Studien fehlen. | [14] |
+| Jefferson Curl (nur Bibliothek/Tauschen) | Mobility zum Aufwärmen | ●○○ begrenzt | Im EMG mehr Aktivität von Rückenstrecker und Beinbeuger als beim Rumänischen Kreuzheben mit gleichem Gewicht. Krafttraining über die volle Bewegung macht ähnlich beweglich wie Dehnen. Studien zu Verletzungen oder Ausdauerleistung fehlen. | [25] [26] |
 | Hüftbeuger-Dehnung kniend | Dehnen zum Abschluss | ●○○ begrenzt | Statisches Dehnen bringt Beweglichkeit, schützt aber nicht vor Verletzungen. | [14] [7] |
 | Taube (Gesäßdehnung) | Dehnen zum Abschluss | ●○○ begrenzt | Statisches Dehnen bringt Beweglichkeit, schützt aber nicht vor Verletzungen. | [14] [7] |
 | Beinrückseite dehnen im Stand | Dehnen zum Abschluss | ●○○ begrenzt | Statisches Dehnen bringt Beweglichkeit, schützt aber nicht vor Zerrungen – dafür Nordic Curls. | [14] [7] |
@@ -147,3 +148,5 @@ Aktivierungsübungen: Clamshell, Seitliches Beinheben, Monster Walk, Glute Bridg
 22. Etxebarria et al. 2019, Sports – Training und Belastbarkeit im Triathlon (Review). https://doi.org/10.3390/sports7050101
 23. American College of Sports Medicine 2009, Med Sci Sports Exerc – Progression im Krafttraining (Position Stand). https://doi.org/10.1249/MSS.0b013e3181915670
 24. Zourdos et al. 2016, J Strength Cond Res – RPE-Skala nach Wiederholungen in Reserve. https://doi.org/10.1519/JSC.0000000000001049
+25. Yona et al. 2026, Int J Sports Phys Ther – Jefferson Curl vs. Rumänisches Kreuzheben (EMG). https://doi.org/10.26603/001c.172559
+26. Alizadeh et al. 2023, Sports Med – Krafttraining verbessert die Beweglichkeit (Metaanalyse). https://doi.org/10.1007/s40279-022-01804-x

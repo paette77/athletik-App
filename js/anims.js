@@ -243,6 +243,17 @@ export const ANIMS = {
     { hip: [88, 122], t: 158, h: 12, n1: FOOT, w1: [120, 98] },
     { hip: [92, 118], t: 166, h: 6, n1: FOOT, w1: [124, 94] },
   ] },
+  // Auf der Box, Gewicht hängt senkrecht. Langsam Wirbel für Wirbel: erst Kopf, dann oberer,
+  // dann unterer Rücken einrollen (je 2 s), unten 2 s halten, in umgekehrter Reihenfolge aufrollen.
+  jefferson: { dur: 14000, props: [{ box: [70, 130, 46, 20] }, { w: 'wr1', r: 7 }], keys: [
+    { hip: [94, 49], t: 180, n1: [100, 126], a1: 0, e1: 0 },
+    { hip: [94, 49], t: 172, h: -45, n1: [100, 126], a1: 0, e1: 0 },
+    { hip: [91, 50], t: 115, h: -45, n1: [100, 126], a1: 0, e1: 0 },
+    { hip: [88, 52], t: 50, h: -45, n1: [100, 126], a1: 0, e1: 0 },
+    { hip: [88, 52], t: 50, h: -45, n1: [100, 126], a1: 0, e1: 0 },
+    { hip: [91, 50], t: 115, h: -45, n1: [100, 126], a1: 0, e1: 0 },
+    { hip: [94, 49], t: 172, h: -45, n1: [100, 126], a1: 0, e1: 0 },
+  ] },
   ham_stretch: { dur: 3600, keys: [
     { hip: [104, 82], t: 174, n1: [146, 146], f1: 165, n2: [96, 146], f2: 90, a1: -10, e1: 30 },
     { hip: [98, 84], t: 128, h: 25, n1: [146, 146], f1: 165, n2: [96, 146], f2: 90, w1: [132, 108] },
@@ -377,6 +388,7 @@ export const MUSCLES = {
   leg_swing: { stretch: true, work: ['ham1', 'hipflex1'] },
   deep_squat: { stretch: true, work: ['glute', 'calf', 'lowback'] },
   ham_stretch: { stretch: true, work: ['ham1', 'calf1'] },
+  jefferson: { work: ['ham', 'lowback', 'back'] },
   calf_stretch: { stretch: true, work: ['calf1'] },
   child_pose: { stretch: true, work: ['back', 'lowback'] },
   band_row: { work: ['back', 'bic'] },
