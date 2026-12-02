@@ -6,6 +6,7 @@ import { lineChart, barChart } from './charts.js';
 import { startWorkout, resumeWorkout, pendingWorkout, discardPending, plannedWeight, STEP_UP, fmtNum, parseNum, WEIGHTED } from './workout.js';
 import * as store from './store.js';
 import { exportForStrava, stravaHelpHtml } from './strava.js';
+import { muscleMapHtml } from './musclemap.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const view = $('#view');
@@ -239,6 +240,7 @@ function renderPlan(a, sub) {
           <span class="ex-right"><span class="dose">${dose}${ex.perSide ? ' /Seite' : ''}</span>${wt.btn}
           <button class="swap-btn" data-swap="${idx}:${j}" aria-expanded="${isOpen}" aria-label="${esc(ex.name)} austauschen" title="Austauschen">⇄</button></span></li>${prev}${wt.panel}${panel}`;
       }).join('')}</ul>
+      ${done ? `<a class="mm-link" href="#/fortschritt/einheit/${esc(done.id)}">${muscleMapHtml(done.items, { compact: true })}<span class="small">Trainierte Muskeln ›</span></a>` : ''}
       <button class="btn block ${done ? 'secondary' : ''}" style="margin-top:12px" data-start="${idx}">${done ? 'Nochmal trainieren' : 'Einheit starten'}</button>
     </div>`;
   }).join('');
@@ -661,6 +663,7 @@ function renderLogEdit(a, id) {
   view.innerHTML = `
     <p class="small" style="margin:0 0 6px"><a href="#/fortschritt">‹ Zurück</a></p>
     <h1>${esc(l.title || `Einheit ${l.sessionKey}`)}</h1>
+    ${muscleMapHtml(l.items) ? `<div class="card">${muscleMapHtml(l.items)}</div>` : ''}
     <div class="card">
       <div class="row wrap" style="gap:12px">
         <label class="field" style="flex:1;min-width:140px"><span>Datum</span><input type="date" id="logDate" value="${localDate(l.date)}"></label>

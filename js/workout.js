@@ -4,6 +4,7 @@ import { slotAlternatives, prescribe, actDose, quickDose, isoWeek, PHASES, weakS
 import { mountAnim } from './anim.js';
 import * as store from './store.js';
 import { exportForStrava, stravaHelpHtml } from './strava.js';
+import { muscleMapHtml } from './musclemap.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const mmss = (sec) => { sec = Math.max(0, Math.ceil(sec)); return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`; };
@@ -377,6 +378,7 @@ function renderSaved() {
       <div class="kpi"><b>${l.items.length}</b><span>Übungen</span></div>
       <div class="kpi"><b>${l.durationMin}</b><span>Minuten</span></div>
     </div>
+    ${muscleMapHtml(l.items) ? `<div class="card">${muscleMapHtml(l.items)}</div>` : ''}
     <div class="card strava-card">
       <p style="margin:0 0 8px"><b>Auf Strava teilen</b><br><span class="small muted">Als Krafttraining mit Dauer, die Übungen kommen in die Beschreibung.</span></p>
       ${info ? stravaHelpHtml(info, esc) : ''}
