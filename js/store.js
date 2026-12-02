@@ -107,6 +107,8 @@ export function importJson(text) {
     a.logs ||= []; a.tests ||= []; a.swaps ||= {}; a.equipment ||= []; a.weakSpots ||= []; a.sessionSetup ||= [];
     upsertAthlete(a);
   }
+  // Die Daten stammen aus einer Sicherung: ihr Datum gilt als letzte Sicherung (keine Erinnerung direkt nach dem Import)
+  if (s.exportedAt && !(state.lastExportAt > s.exportedAt)) state.lastExportAt = s.exportedAt;
   save();
   return s.athletes.length;
 }

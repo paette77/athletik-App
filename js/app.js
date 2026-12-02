@@ -80,7 +80,24 @@ function renderWelcome() {
       <p class="muted">Kraft-, Stabi- und Mobility-Training, das sich nach deinem Rennkalender richtet – mit Workout-Begleiter am Handy und Athletik-Tests.</p>
       <a class="btn big" href="#/athleten/neu">Ersten Athleten anlegen</a>
     </div>
+    <div class="card">
+      <h2>Schon Daten gesichert?</h2>
+      <p class="small muted">Sicherungsdatei (athletik-….json) aus „Dateien“ bzw. iCloud wählen – Athleten, Einheiten und Tests sind sofort wieder da.</p>
+      <label class="btn secondary" style="cursor:pointer">Sicherung importieren<input type="file" id="welcomeImport" accept="application/json,.json" hidden></label>
+    </div>
     <div class="card small muted">Tipp: Am iPhone in Safari „Teilen → Zum Home-Bildschirm" – dann startet die App wie eine normale App.</div>`;
+  $('#welcomeImport').onchange = (e) => importFile(e.target, '#/plan');
+}
+
+// Sicherung (JSON) einlesen; danach optional zu einer Seite springen
+async function importFile(input, goTo) {
+  const file = input.files[0]; if (!file) return;
+  try {
+    const n = store.importJson(await file.text());
+    alert(`${n} Athlet(en) importiert.`);
+    if (goTo && location.hash !== goTo) location.hash = goTo; else route();
+  } catch (err) { alert('Import fehlgeschlagen: ' + err.message); }
+  input.value = '';
 }
 
 // ---------------------------------------------------------------- Übungsvorschau (Plan, Quick Session)
@@ -753,11 +770,7 @@ function renderAthletes(a, sub) {
     el.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(e); } };
   });
   $('#exportBtn').onclick = async () => { if (await exportData()) renderAthletes(a); };
-  $('#importFile').onchange = async (e) => {
-    const file = e.target.files[0]; if (!file) return;
-    try { const n = store.importJson(await file.text()); alert(`${n} Athlet(en) importiert.`); route(); }
-    catch (err) { alert('Import fehlgeschlagen: ' + err.message); }
-  };
+  $('#importFile').onchange = (e) => importFile(e.target);
 }
 
 function renderAthleteForm(a, isNew) {
