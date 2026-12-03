@@ -39,8 +39,8 @@ PWA (iPhone-tauglich, offline) für Athletiktraining von Triathleten: Kraft, Sta
 - Fachliches als Vorschlag kennzeichnen, keine medizinische Beratung; Forschung mit „laut PubMed“ und DOI-Links.
 - Farbdesign bleibt wie es ist.
 - `HANDOVER.md` ist öffentlich: keine Pfade mit Benutzernamen, keine personenbezogenen Daten.
-- Nach jedem /handover entsteht ein kleiner Commit für `HANDOVER.md`; auch der wird nur nach Rückfrage gepusht.
-- Push nur nach Rückfrage (aktualisiert die Live-App); Commit-Text per Datei, endet mit Co-Authored-By-Zeile; Git-E-Mail = GitHub-Noreply-Adresse.
+- Nach jedem /handover `HANDOVER.md` automatisch ohne Rückfrage committen und pushen (Nutzerwunsch).
+- Alle anderen Pushes nur nach Rückfrage (aktualisiert die Live-App); Commit-Text per Datei, endet mit Co-Authored-By-Zeile; Git-E-Mail = GitHub-Noreply-Adresse.
 - Testen: Testdaten nur unter `http://127.0.0.1:8790` über die App-Oberfläche anlegen und danach löschen; `localhost:8790` gehört dem Nutzer. Vor dem Testen Service Worker abmelden und Caches leeren, sonst laufen alte Dateien.
 - Nie in den Strava-Account des Nutzers hochladen.
 - DSGVO:

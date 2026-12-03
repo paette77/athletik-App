@@ -62,6 +62,7 @@ Sprache in Gesprächen, UI und Doku: Deutsch.
 ## Sitzungsstart und Übergabe
 - Lies zu Beginn jeder Sitzung die HANDOVER.md und fasse den Stand in 3–5 Sätzen zusammen. Mache dann mit dem ersten Punkt unter "Nächste Schritte" weiter, sofern ich nichts anderes sage.
 - Am Ende einer Sitzung aktualisiere ich die HANDOVER.md mit /handover.
+- Nach /handover die HANDOVER.md (und eine dazugehörige Regeländerung in CLAUDE.md) automatisch ohne Rückfrage committen und auf `main` pushen (Nutzerwunsch). Alle anderen Pushes, besonders Änderungen an der App, weiterhin nur nach Rückfrage.
 
 ## DSGVO (Deutschland)
 - Bei jeder Funktion, die Daten über eine API abruft (eigene oder fremde), die Vorgaben der DSGVO berücksichtigen: Datenminimierung, Zweckbindung, Einwilligung, Speicherdauer und Löschkonzept, Auftragsverarbeitung bei Drittanbietern, keine personenbezogenen Daten oder Secrets in Logs und im Code.
