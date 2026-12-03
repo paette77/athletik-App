@@ -5,7 +5,6 @@ import { mountAnim } from './anim.js';
 import { lineChart, barChart } from './charts.js';
 import { startWorkout, resumeWorkout, pendingWorkout, discardPending, plannedWeight, STEP_UP, fmtNum, parseNum, WEIGHTED } from './workout.js';
 import * as store from './store.js';
-import { exportForStrava, stravaHelpHtml } from './strava.js';
 import { muscleMapHtml } from './musclemap.js';
 
 const $ = (s, el = document) => el.querySelector(s);
@@ -320,9 +319,7 @@ function renderPlan(a, sub) {
 
     ${recent.length ? `<div class="section-title">Zuletzt trainiert</div>
       <div class="card"><ul class="exlist">${recent.map((l) => `<li><a class="log-link" href="#/fortschritt/einheit/${esc(l.id)}">${fmtDate(l.date, { weekday: 'short', day: '2-digit', month: '2-digit' })} · ${esc(l.title || `Einheit ${l.sessionKey}`)} <span class="muted small">(${esc(l.phaseName || '')})</span></a>
-        <span class="ex-right"><span class="dose">${l.items.reduce((n, i) => n + i.sets.length, 0)} Sätze · RPE ${l.rpe}</span>
-        <button class="wt-btn" data-strava="${esc(l.id)}" title="Für Strava exportieren" aria-label="Einheit vom ${fmtDate(l.date)} für Strava exportieren">Strava</button></span></li>
-        ${stravaInfo?.logId === l.id ? `<li class="swap-panel">${stravaHelpHtml(stravaInfo, esc)}</li>` : ''}`).join('')}</ul></div>` : ''}
+        <span class="dose">${l.items.reduce((n, i) => n + i.sets.length, 0)} Sätze · RPE ${l.rpe}</span></li>`).join('')}</ul></div>` : ''}
   `;
 
   view.querySelectorAll('[data-start]').forEach((b) => {
@@ -337,13 +334,6 @@ function renderPlan(a, sub) {
   });
   $('[data-backup]')?.addEventListener('click', async () => { if (await exportData()) route(); });
   $('[data-snooze]')?.addEventListener('click', () => { store.snoozeBackup(7); route(); });
-  view.querySelectorAll('[data-strava]').forEach((b) => {
-    b.onclick = async () => {
-      const log = a.logs.find((l) => l.id === b.dataset.strava);
-      const info = log && await exportForStrava(log);
-      if (info) { stravaInfo = { ...info, logId: log.id }; renderPlan(a); }
-    };
-  });
 
   // Übungen austauschen
   const slotOf = (ref) => { const [i, j] = ref.split(':').map(Number); return wk.sessions[i].items[j]; };
@@ -396,7 +386,6 @@ function renderPlan(a, sub) {
   });
 }
 let openSetup = null;
-let stravaInfo = null; // Anleitung nach dem Strava-Export (Zuletzt trainiert)
 let openSwap = null; // "Einheit:Übung", deren Tauschliste offen ist
 const EQ_SHORT = { band: 'Band', kh: 'Kurzhanteln', stange: 'Klimmzugstange', gym: 'Studio' };
 
@@ -619,7 +608,7 @@ function renderProgress(a, sub) {
     <div class="card"><ul class="exlist">${a.logs.slice().reverse().slice(0, showAllLogs ? undefined : 8).map((l) => `<li><a class="log-link" href="#/fortschritt/einheit/${esc(l.id)}">${fmtDate(l.date, { weekday: 'short', day: '2-digit', month: '2-digit', year: '2-digit' })} · ${esc(l.title || `Einheit ${l.sessionKey}`)}</a>
       <span class="dose">${l.items.reduce((n, i) => n + i.sets.length, 0)} Sätze · RPE ${l.rpe} ›</span></li>`).join('')}</ul>
       ${a.logs.length > 8 && !showAllLogs ? `<button class="btn ghost" data-alllogs>Alle ${a.logs.length} anzeigen</button>` : ''}
-      <p class="small muted" style="margin:6px 0 0">Antippen zum Bearbeiten, Löschen oder Exportieren für Strava.</p></div>` : ''}
+      <p class="small muted" style="margin:6px 0 0">Antippen zum Bearbeiten oder Löschen.</p></div>` : ''}
 
     <div class="section-title">Athletik-Tests</div>
     <p class="small muted">Alle 4–6 Wochen wiederholen, am besten ausgeruht. Richtwerte sind grobe Orientierung für Ausdauersportler, keine Norm.</p>
@@ -691,10 +680,8 @@ function renderLogEdit(a, id) {
     </div>
     <div class="section-title">Übungen und Sätze</div>
     <div class="card">${items}</div>
-    ${stravaInfo?.logId === l.id ? `<div class="card">${stravaHelpHtml(stravaInfo, esc)}</div>` : ''}
     <div class="row wrap" style="margin-top:4px">
       <button class="btn block" data-logsave>Änderungen speichern</button>
-      <button class="btn block secondary" data-logstrava>Für Strava exportieren</button>
       <button class="btn block danger" data-logdel>Einheit löschen</button>
     </div>`;
 
@@ -721,10 +708,6 @@ function renderLogEdit(a, id) {
     if (!c.items.length && !confirm('Die Einheit hat keine Sätze mehr. Ganz löschen?')) return;
     if (!c.items.length) store.removeLog(a, id); else store.updateLog(a, c);
     logDraft = null; location.hash = '#/fortschritt';
-  };
-  $('[data-logstrava]').onclick = async () => {
-    const info = await exportForStrava(clean());
-    if (info) { stravaInfo = { ...info, logId: id }; renderLogEdit(a, id); }
   };
   $('[data-logdel]').onclick = () => {
     if (!confirm(`Einheit vom ${fmtDate(l.date)} wirklich löschen? Das lässt sich nicht rückgängig machen.`)) return;

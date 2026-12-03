@@ -3,7 +3,6 @@ import { byId, EQUIPMENT, WEAK_SPOTS, EVIDENCE_LEVELS } from './data.js';
 import { slotAlternatives, prescribe, actDose, quickDose, isoWeek, PHASES, weakSpots, weakMatches, blockLabel } from './plan.js';
 import { mountAnim } from './anim.js';
 import * as store from './store.js';
-import { exportForStrava, stravaHelpHtml } from './strava.js';
 import { muscleMapHtml } from './musclemap.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -367,10 +366,9 @@ function renderFinish() {
     </div>`;
 }
 
-// Nach dem Speichern: Zusammenfassung und Export für Strava
+// Nach dem Speichern: Zusammenfassung mit Muskelkarte
 function renderSaved() {
   const l = wo.savedLog;
-  const info = wo.stravaInfo;
   return `<div class="wo-top"><span class="muted small">${esc(wo.title)}</span></div>
     <div class="wo-name">Gespeichert ✓</div>
     <div class="kpis">
@@ -379,11 +377,6 @@ function renderSaved() {
       <div class="kpi"><b>${l.durationMin}</b><span>Minuten</span></div>
     </div>
     ${muscleMapHtml(l.items) ? `<div class="card">${muscleMapHtml(l.items)}</div>` : ''}
-    <div class="card strava-card">
-      <p style="margin:0 0 8px"><b>Auf Strava teilen</b><br><span class="small muted">Als Krafttraining mit Dauer, die Übungen kommen in die Beschreibung.</span></p>
-      ${info ? stravaHelpHtml(info, esc) : ''}
-      <button class="btn block ${info ? 'secondary' : ''}" data-act="strava">${info ? 'Nochmal exportieren' : 'Für Strava exportieren'}</button>
-    </div>
     <div class="wo-actions"><button class="btn big block" data-act="done">Fertig</button></div>`;
 }
 
@@ -487,8 +480,5 @@ function onClick(e) {
       wo.savedLog = log; wo.mode = 'saved'; render(); break;
     }
     case 'done': close(); break;
-    case 'strava':
-      exportForStrava(wo.savedLog).then((info) => { if (info && wo?.mode === 'saved') { wo.stravaInfo = info; render(); } });
-      break;
   }
 }
