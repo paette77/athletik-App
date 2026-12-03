@@ -1,5 +1,5 @@
 # Handover – AthletikApp („Triaholic Athletik“)
-Stand: 2026-12-03, 09:30
+Stand: 2026-12-03, 12:46
 
 ## Projekt in 3 Sätzen
 PWA (iPhone-tauglich, offline) für Athletiktraining von Triathleten: Kraft, Stabilität, Sprungkraft, Beweglichkeit, mit periodisiertem Plan nach Renndatum, Workout-Begleiter und Fortschritt. Mehrere Athleten auf einem Gerät umschaltbar; Daten liegen nur im Browser (`localStorage`). Keine externe API und keine externen Ressourcen (keine Fonts/CDNs): Strava nur per FIT-Datei-Export, die der Athlet selbst hochlädt.
@@ -12,6 +12,7 @@ PWA (iPhone-tauglich, offline) für Athletiktraining von Triathleten: Kraft, Sta
 - Online: GitHub Pages aus Branch `main` (Adressen in CLAUDE.md); jeder Push auf `main` aktualisiert die Live-App.
 
 ## Zuletzt erledigt (alle live, v17–v20)
+- `CLAUDE.md` (Abschnitte Sitzungsstart/Übergabe, DSGVO) und `HANDOVER.md` ins öffentliche Repo committet (`e7b78d5`); Einstiegs-Prompt ohne lokalen Pfad.
 - Sicherung direkt im Startbildschirm importieren (`renderWelcome`, `importFile` in `app.js`); `store.importJson` übernimmt `exportedAt` als letzte Sicherung.
 - Jefferson Curl (`data.js`, `anims.js`, `EVIDENZ.md`): `libOnly` (nur Bibliothek/Tauschen), langsame Animation (14 s), Hinweis „Wirbel für Wirbel mit rundem Rücken“ und dass die Animation den Rücken gerade zeigt.
 - Muskelkarte für trainierte Einheiten (`js/musclemap.js`): im Plan, auf der Einheit-Seite, nach dem Speichern.
@@ -19,7 +20,7 @@ PWA (iPhone-tauglich, offline) für Athletiktraining von Triathleten: Kraft, Sta
 
 ## Aktueller Stand
 - Funktioniert: Plan mit Phasen und P.A.R.R.-Aufbau, Quick Session (inkl. Studio), Workout mit Timern/Pause/Fortsetzen, Gewicht von Hand, Tauschen, Schwachstellen, Evidenz je Übung, Datensicherung mit Erinnerung und Import im Startbildschirm, Strava-Export, Muskelkarte.
-- `CLAUDE.md` und `HANDOVER.md` liegen im öffentlichen Repo (bewusst entschieden, frei von Daten und Secrets).
+- Git: Arbeitsstand sauber, alles gepusht; `CLAUDE.md` und `HANDOVER.md` liegen bewusst im öffentlichen Repo.
 - Ungetestet: Upload der FIT-Datei bei Strava mit echtem Konto (Datei mit eigenem Decoder geprüft: CRC, Länge, Nachrichten ok).
 - Bekannte Fehler: keine dokumentiert.
 - Grenze: Animation kann den Rücken nicht rund zeigen (Rumpf ist ein gerades Segment).
@@ -38,6 +39,7 @@ PWA (iPhone-tauglich, offline) für Athletiktraining von Triathleten: Kraft, Sta
 - Fachliches als Vorschlag kennzeichnen, keine medizinische Beratung; Forschung mit „laut PubMed“ und DOI-Links.
 - Farbdesign bleibt wie es ist.
 - `HANDOVER.md` ist öffentlich: keine Pfade mit Benutzernamen, keine personenbezogenen Daten.
+- Nach jedem /handover entsteht ein kleiner Commit für `HANDOVER.md`; auch der wird nur nach Rückfrage gepusht.
 - Push nur nach Rückfrage (aktualisiert die Live-App); Commit-Text per Datei, endet mit Co-Authored-By-Zeile; Git-E-Mail = GitHub-Noreply-Adresse.
 - Testen: Testdaten nur unter `http://127.0.0.1:8790` über die App-Oberfläche anlegen und danach löschen; `localhost:8790` gehört dem Nutzer. Vor dem Testen Service Worker abmelden und Caches leeren, sonst laufen alte Dateien.
 - Nie in den Strava-Account des Nutzers hochladen.
