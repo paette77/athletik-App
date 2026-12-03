@@ -58,3 +58,11 @@ Sprache in Gesprächen, UI und Doku: Deutsch.
 - Stufe 2: Server mit Konten (Athlet/Trainer), Sync zwischen Geräten – z. B. auf dem Raspberry Pi wie die TrainingsdatenApp.
 - Fachliche Prüfung der Dosierung durch einen Coach-Agenten; Team-Agenten wie in den Nachbarprojekten erst nach Rückfrage anlegen.
 - Optional: Strava direkt per API (mit Server, Stufe 2), Strava-Abgleich (harte Tage erkennen), eigene Übungen, Einheit auf Wochentage legen.
+
+## Sitzungsstart und Übergabe
+- Lies zu Beginn jeder Sitzung die HANDOVER.md und fasse den Stand in 3–5 Sätzen zusammen. Mache dann mit dem ersten Punkt unter "Nächste Schritte" weiter, sofern ich nichts anderes sage.
+- Am Ende einer Sitzung aktualisiere ich die HANDOVER.md mit /handover.
+
+## DSGVO (Deutschland)
+- Bei jeder Funktion, die Daten über eine API abruft (eigene oder fremde), die Vorgaben der DSGVO berücksichtigen: Datenminimierung, Zweckbindung, Einwilligung, Speicherdauer und Löschkonzept, Auftragsverarbeitung bei Drittanbietern, keine personenbezogenen Daten oder Secrets in Logs und im Code.
+- Auf mögliche DSGVO-Probleme hinweisen, bevor sie eingebaut werden.
